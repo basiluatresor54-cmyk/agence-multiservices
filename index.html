@@ -329,7 +329,7 @@ const hsh=t=>{let h=5381;for(const c of t)h=((h<<5)+h+c.charCodeAt(0))|0;return(
 function ensureTasks(S,d){let n=0;
  for(const m of S.membres)if(m.actif!==false)for(const r of [...new Set(m.roles.map(x=>x==='proprietaire'?'gerant':x))])for(const t of (TPL[r]||[])){
   const k=r+':'+t;
-  if(!S.taches.some(x=>x.date===d&&x.pid===m.id&&x.tpl===k)){S.taches.push({id:'t'+d.replace(/-/g,'')+String(m.id).replace(/-/g,'').slice(0,10)+hsh(k),date:d,pid:m.id,titre:t,tpl:k,statut:'afaire'});n++}
+  if(!S.taches.some(x=>x.date===d&&x.pid===m.id&&x.tpl===k)){S.taches.push({id:'t'+d.replace(/-/g,'')+String(m.id).replace(/-/g,'').slice(0,10)+hsh(k),date:d,pid:m.id,titre:t,tpl:k,statut:'afaire',bureau:m.bureau||''});n++}
  }
  return n;
 }
@@ -345,7 +345,13 @@ const settingsObj=()=>({agence:S.agence,partenaires:S.partenaires,systemes:S.sys
 const isAdm=()=>has('gerant')||has('proprietaire');
 const D=()=>S.day||today();
 const myBureau=()=>me()?.bureau||'';
-function dayBar(){const d=D(),t=today();return`<div class="daybar"><button type="button" class="dnav" data-act="dprev" aria-label="Jour précédent"><svg class="i" viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg></button><label class="dpick"><svg class="i" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg><span>${d===t?"Aujourd'hui · ":''}${esc(dLong(d))}</span><input type="date" id="dpick" value="${d}" max="${t}" aria-label="Choisir une date"></label><button type="button" class="dnav" data-act="dnext" ${d>=t?'disabled':''} aria-label="Jour suivant"><svg class="i" viewBox="0 0 24 24"><path d="M9 18l6-6-6-6"/></svg></button>${d!==t?`<button type="button" class="pri" data-act="dtoday">Aujourd'hui</button>`:''}</div>`}
+const BUR=()=>S.agence.bureaux||[];
+const burNom=id=>(BUR().find(b=>b.id===id)||{}).nom||'';
+const curBureau=()=>isAdm()?(S.bv||myBureau()):myBureau();
+function bureauFilter(){if(!BUR().length)return'';if(isAdm())return S.bv||'';return myBureau()}
+function burSel(){if(!BUR().length)return'';if(!isAdm())return myBureau()?`<span class="chip" style="align-self:center">Bureau : ${esc(burNom(myBureau()))}</span>`:'';
+ return`<select id="bv" aria-label="Bureau affiché" style="width:auto;min-height:44px;font-weight:650"><option value="">Tous les bureaux</option>${BUR().map(b=>`<option value="${esc(b.id)}" ${S.bv===b.id?'selected':''}>${esc(b.nom)}</option>`).join('')}</select>`}
+function dayBar(){const d=D(),t=today();return`<div class="daybar"><button type="button" class="dnav" data-act="dprev" aria-label="Jour précédent"><svg class="i" viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg></button><label class="dpick"><svg class="i" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg><span>${d===t?"Aujourd'hui · ":''}${esc(dLong(d))}</span><input type="date" id="dpick" value="${d}" max="${t}" aria-label="Choisir une date"></label><button type="button" class="dnav" data-act="dnext" ${d>=t?'disabled':''} aria-label="Jour suivant"><svg class="i" viewBox="0 0 24 24"><path d="M9 18l6-6-6-6"/></svg></button>${d!==t?`<button type="button" class="pri" data-act="dtoday">Aujourd'hui</button>`:''}${burSel()}</div>`}
 const loadedDays=new Set();
 async function loadDay(d){if(loadedDays.has(d)||!sb||!AID)return;loadedDays.add(d);
  const cut=new Date(Date.now()-59*864e5);if(parseD(d)>=cut)return;
@@ -382,7 +388,7 @@ async function sync(){
  syncing=true;
  try{
   let rows=[];const js=new Map();
-  for(const[k,arr]of Object.entries(KINDS))for(const o of S[arr]||[]){const key=k+':'+o.id,j=JSON.stringify(o);if(snap[key]!==j){rows.push({agence_id:AID,id:String(o.id),kind:k,data:o});js.set(key,j)}}
+  for(const[k,arr]of Object.entries(KINDS))for(const o of S[arr]||[]){const key=k+':'+o.id;if(!snap[key]&&!('bureau' in o)&&BUR().length){const m=o.pid&&S.membres.find(x=>x.id===o.pid);o.bureau=(m&&m.bureau)||curBureau()}const j=JSON.stringify(o);if(snap[key]!==j){rows.push({agence_id:AID,id:String(o.id),kind:k,data:o});js.set(key,j)}}
   if(isOwn())rows=rows.filter(r=>r.kind==='tache'||r.kind==='fil');
   for(let i=0;i<rows.length;i+=200){const part=rows.slice(i,i+200);const{error}=await sb.from('records').upsert(part,{onConflict:'agence_id,id'});if(error)throw error;part.forEach(r=>{const key=r.kind+':'+r.id;snap[key]=js.get(key)})}
   if(isAdm()){const st=JSON.stringify(settingsObj());if(st!==snap.__set){const{error}=await sb.from('agences').update({nom:S.agence.nom,settings:settingsObj()}).eq('id',AID);if(error)throw error;snap.__set=st}}
@@ -599,9 +605,12 @@ function renderTop(){
  fab.hidden=!fa;fab.dataset.act=fa;fab.setAttribute('aria-label',fa==='bnew'?'Nouveau billet':fa==='fnew'?'Nouvelle facture':fa==='dnew'?'Nouvelle dépense':fa==='lnew'?'Nouveau locataire':'Nouveau service');
  $('#hd-logo').innerHTML=lgHTML();
 }
-function render(){if(!S)return;pendingRender=false;$('.who').hidden=false;applyFx();
+function render(){if(!S)return;if(ensureTasks(S,today()))save();const bf=bureauFilter();if(!bf)return render0();
+ const keep={},ok=o=>!o||!o.bureau||o.bureau===bf;for(const a of Object.values(KINDS)){keep[a]=S[a];S[a]=(S[a]||[]).filter(ok)}keep.membres=S.membres;S.membres=S.membres.filter(m=>!m.bureau||m.bureau===bf||m.id===S.me);
+ try{render0()}finally{for(const k in keep)S[k]=keep[k]}}
+function render0(){if(!S)return;pendingRender=false;$('.who').hidden=false;applyFx();
  const ab=aboOf(S.abo);if(!S.isSuper&&(ab.k==='expire'||ab.k==='bloque')){$('#nav').hidden=true;$('#fab').hidden=true;$('#ag-name').textContent=S.agence.nom;$('#who-n').textContent=me()?.nom||'';$('#who-av').textContent=ini(me()?.nom);$('#main').innerHTML=lockHTML(ab);lastV='';return}
- $('#nav').hidden=false;if(ensureTasks(S,today()))save();renderTop();const m=$('#main');m.innerHTML=({argent:vArgent,clients:vClients,admin:vAdmin,locataires:vLoc,jour:vJour,billets:vBillets,services:vServices,factures:vFactures,partenaires:vPart,taches:vTaches,rapports:vRapports,reglages:vReglages})[S.view]();
+ $('#nav').hidden=false;renderTop();const m=$('#main');m.innerHTML=({argent:vArgent,clients:vClients,admin:vAdmin,locataires:vLoc,jour:vJour,billets:vBillets,services:vServices,factures:vFactures,partenaires:vPart,taches:vTaches,rapports:vRapports,reglages:vReglages})[S.view]();
  if(!['admin','reglages'].includes(S.view))m.innerHTML=m.innerHTML.replace(/(<h2 class="lt">[\s\S]*?<\/h2>)/,'$1'+dayBar());if(S.view!==lastV){m.style.animation='none';void m.offsetWidth;m.style.animation='';lastV=S.view;
  m.classList.remove('anim');void m.offsetWidth;m.classList.add('anim');
  let i=0;m.querySelectorAll('.cover,.card,.kpis>div,.bil,.empty').forEach(e=>{if(i<14)e.style.setProperty('--i',i++)});
@@ -615,7 +624,7 @@ let lastV='';
 
 /* ---------- AUJOURD'HUI ---------- */
 function coverHTML(){const A=S.agence;
- return`<div class="cover" style="${A.cover?`background-image:url('${esc(A.cover)}')`:''}"><div class="cv"><div class="lg">${lgHTML()}</div><div><b>${esc(A.nom)}</b><span class="small" style="opacity:.9">${esc(A.adresse||'')}</span></div>
+ return`<div class="cover" style="${A.cover?`background-image:url('${esc(A.cover)}')`:''}"><div class="cv"><div class="lg">${lgHTML()}</div><div><b>${esc(A.nom)}</b><span class="small" style="opacity:.9">${esc(bureauFilter()?burNom(bureauFilter())+' · '+(BUR().find(b=>b.id===bureauFilter())?.adresse||''):A.adresse||'')}</span></div>
  ${has('gerant')?`<button type="button" class="taux" data-act="taux">Taux du jour : 1 $ = ${num(A.taux).toLocaleString('fr-FR')} CDF</button>`:`<span class="taux">1 $ = ${num(A.taux).toLocaleString('fr-FR')} CDF</span>`}</div></div>`}
 function onbHTML(){
  if(!isAdm()||S.agence.onbOff)return'';
@@ -894,14 +903,14 @@ function vArgent(){
  const seg=`<div class="tools"><div class="seg" role="group" aria-label="Argent">${tabs.map(([k,t])=>`<button class="${sub===k?'pri':''}" data-act="ag" data-f="${k}" aria-pressed="${sub===k}">${t}</button>`).join('')}</div></div>`;
  let h=`<h2 class="lt">Argent</h2>`+seg;const d=D();
  if(sub==='caisse'){
-  const id='c-'+d+'-'+(myBureau()||'x'),c=(S.caisses||[]).find(x=>x.id===id)||(S.caisses||[]).find(x=>x.date===d&&!x.bureau),o=caisseCalc(d);
+  const id='c-'+d+'-'+(curBureau()||'x'),c=(S.caisses||[]).find(x=>x.id===id)||(S.caisses||[]).find(x=>x.date===d&&!x.bureau),o=caisseCalc(d);
   const blk=dv=>{const fo=num(c?.['o'+(dv==='$'?'U':'C')]),ti=sumL(o[dv].in),to=sumL(o[dv].out),att=fo+ti-to,cpt=c?.['f'+(dv==='$'?'U':'C')],ec=cpt==null||cpt===''?null:num(cpt)-att;
    return`<section class="card"><div class="row sp wrap"><h3>Caisse en ${dv==='$'?'dollars':'francs congolais'}</h3>${ec==null?'':`<span class="chip ${Math.abs(ec)<0.01?'ok':'bad'}">${Math.abs(ec)<0.01?'Caisse juste':'Écart '+(ec>0?'+':'')+money(ec,dv)}</span>`}</div>
    <div class="nums"><span>Fond de caisse <b>${money(fo,dv)}</b></span><span>Entrées <b>${money(ti,dv)}</b></span><span>Sorties <b>${money(to,dv)}</b></span></div>
    <div class="nums" style="font-size:17px"><span>Doit être en caisse <b>${money(att,dv)}</b></span>${cpt!=null&&cpt!==''?`<span>Compté <b>${money(cpt,dv)}</b></span>`:''}</div>
    ${o[dv].in.length+o[dv].out.length?`<details style="margin-top:6px"><summary class="small" style="cursor:pointer;font-weight:650">Détail (${o[dv].in.length+o[dv].out.length})</summary><ul class="list small">${o[dv].in.map(x=>`<li class="row sp wrap"><span>${esc(x.lib)}</span><b style="color:var(--ok)">+${money(x.mt,dv)}</b></li>`).join('')}${o[dv].out.map(x=>`<li class="row sp wrap"><span>${esc(x.lib)}</span><b style="color:var(--bad)">−${money(x.mt,dv)}</b></li>`).join('')}</ul></details>`:''}</section>`};
   h+=`<p class="muted" style="margin-top:-6px">Seuls les paiements en espèces (cash) passent par la caisse. Mobile Money : un dépôt fait entrer du cash, un retrait le fait sortir.</p>
-  <section class="card pink"><div class="row sp wrap"><div><b>${c?.hO?`Caisse ouverte à ${esc(c.hO)} par ${esc(nameOf(c.oPar))}`:'Caisse pas encore ouverte'}</b>${c?.hF?`<div class="small">Fermée à ${esc(c.hF)} par ${esc(nameOf(c.fPar))}${c.note?' — '+esc(c.note):''}</div>`:''}</div>
+  ${BUR().length&&isAdm()&&!S.bv?'<p class="small warn-t">Choisissez un bureau en haut pour ouvrir ou fermer sa caisse. Ci-dessous : toutes les caisses ensemble.</p>':''}<section class="card pink"><div class="row sp wrap"><div><b>${BUR().length?esc(burNom(curBureau())||'')+' · ':''}${c?.hO?`Caisse ouverte à ${esc(c.hO)} par ${esc(nameOf(c.oPar))}`:'Caisse pas encore ouverte'}</b>${c?.hF?`<div class="small">Fermée à ${esc(c.hF)} par ${esc(nameOf(c.fPar))}${c.note?' — '+esc(c.note):''}</div>`:''}</div>
   <div class="row wrap">${!c?.hO?'<button class="pri" data-act="cOpen">Ouvrir la caisse</button>':!c?.hF?'<button class="pri" data-act="cClose">Fermer la caisse</button>':(adm?'<button class="ghost" data-act="cClose">Corriger la fermeture</button>':'')}</div></div></section>
   <div class="grid">${blk('$')}${blk('CDF')}</div>`;
  }
@@ -933,13 +942,13 @@ function openDepense(){
  <div><label for="e-mt">Montant</label><input id="e-mt" type="number" min="0" step="0.01" inputmode="decimal" required></div><div><label for="e-dv">Devise</label><select id="e-dv"><option value="$">Dollar ($)</option><option value="CDF">Franc congolais (CDF)</option></select></div>
  <div><label for="e-mode">Payé en</label><select id="e-mode">${MODES.map(m=>`<option>${m}</option>`).join('')}</select></div><div><label for="e-date">Date</label><input id="e-date" type="date" value="${D()}"></div></div>`;
  openDlg('Nouvelle dépense',body,'Enregistrer',()=>{const mt=num(val('e-mt'));if(!mt){toast('Montant obligatoire');return false}
-  S.depenses=S.depenses||[];const x={id:uid(),date:val('e-date')||today(),heure:hm(),cat:val('e-cat'),lib:val('e-lib').trim(),montant:mt,devise:val('e-dv'),mode:val('e-mode'),par:S.me,bureau:myBureau()};S.depenses.push(x);log(`Dépense : ${x.cat}${x.lib?' — '+x.lib:''}, ${money(mt,x.devise)}`)});
+  S.depenses=S.depenses||[];const x={id:uid(),date:val('e-date')||today(),heure:hm(),cat:val('e-cat'),lib:val('e-lib').trim(),montant:mt,devise:val('e-dv'),mode:val('e-mode'),par:S.me,bureau:curBureau()};S.depenses.push(x);log(`Dépense : ${x.cat}${x.lib?' — '+x.lib:''}, ${money(mt,x.devise)}`)});
 }
-function openCaisse(close){const d=D(),id='c-'+d+'-'+(myBureau()||'x');S.caisses=S.caisses||[];let c=S.caisses.find(x=>x.id===id);
+function openCaisse(close){const d=D(),id='c-'+d+'-'+(curBureau()||'x');S.caisses=S.caisses||[];let c=S.caisses.find(x=>x.id===id);
  const o=caisseCalc(d);const att=dv=>num(c?.['o'+(dv==='$'?'U':'C')])+sumL(o[dv].in)-sumL(o[dv].out);
  const body=close?`<p class="small muted" style="margin-top:0">Comptez l'argent dans la caisse et tapez les montants. L'application calcule l'écart.</p><div class="f2"><div><label for="k-u">Compté en $ (attendu ${money(att('$'))})</label><input id="k-u" type="number" min="0" step="0.01" inputmode="decimal" value="${esc(c?.fU??'')}"></div><div><label for="k-c">Compté en CDF (attendu ${money(att('CDF'),'CDF')})</label><input id="k-c" type="number" min="0" step="1" inputmode="numeric" value="${esc(c?.fC??'')}"></div></div><label for="k-n">Remarque</label><input id="k-n" value="${esc(c?.note||'')}" placeholder="Ex. 5 $ donnés pour le transport">`
   :`<p class="small muted" style="margin-top:0">Le fond de caisse : l'argent déjà dans la caisse ce matin.</p><div class="f2"><div><label for="k-u">Fond en $</label><input id="k-u" type="number" min="0" step="0.01" inputmode="decimal"></div><div><label for="k-c">Fond en CDF</label><input id="k-c" type="number" min="0" step="1" inputmode="numeric"></div></div>`;
- openDlg(close?'Fermer la caisse':'Ouvrir la caisse',body,'Valider',()=>{if(!c){c={id,date:d,bureau:myBureau()};S.caisses.push(c)}
+ openDlg(close?'Fermer la caisse':'Ouvrir la caisse',body,'Valider',()=>{if(!c){c={id,date:d,bureau:curBureau()};S.caisses.push(c)}
   if(close){c.fU=num(val('k-u'));c.fC=num(val('k-c'));c.note=val('k-n').trim();c.hF=hm();c.fPar=S.me;const eU=c.fU-att('$'),eC=c.fC-att('CDF');log(`Caisse fermée : ${money(c.fU)} et ${money(c.fC,'CDF')}${Math.abs(eU)>=0.01||Math.abs(eC)>=1?` (écart ${money(eU)} / ${money(eC,'CDF')})`:' — caisse juste'}`)}
   else{c.oU=num(val('k-u'));c.oC=num(val('k-c'));c.hO=hm();c.oPar=S.me;log(`Caisse ouverte : ${money(c.oU)} et ${money(c.oC,'CDF')}`)}});
 }
@@ -1164,18 +1173,21 @@ function vReglages(){
  <div class="f2"><div><label for="a-ouv">Ouverture</label><input id="a-ouv" type="time" value="${esc(S.agence.ouverture)}"></div><div><label for="a-fer">Fermeture</label><input id="a-fer" type="time" value="${esc(S.agence.fermeture)}"></div>
  <div><label for="a-fees">Fees par défaut ($)</label><input id="a-fees" type="number" min="0" value="${esc(S.agence.fees)}"></div><div><label for="a-pct">% apporteur par défaut</label><input id="a-pct" type="number" min="0" max="100" value="${esc(S.agence.pct)}"></div></div>
  <button class="pri" style="margin-top:12px" data-act="agsave">Enregistrer</button></section>
- <section class="card"><div class="row sp wrap"><h3>Équipe</h3><button data-act="madd">+ Ajouter un membre</button></div><ul class="list">${S.membres.map(m=>`<li><div class="row sp wrap"><div><b>${esc(m.nom)}</b>${m.externe?' <span class="chip">externe</span>':''}${m.actif===false?' <span class="chip bad">désactivé</span>':''}<div class="small muted">${esc(m.roles.map(r=>ROLES[r]||r).join(' + '))} · ${esc(m.remun||'')}${m.pct!=null?` · ${m.pct} %`:''} · ${esc(m.tel||'')}</div></div>${isAdm()&&m.id===S.me?`<div class="row wrap"><button class="ghost" style="min-height:38px" data-act="mrole" data-id="${esc(m.id)}">Rôles</button></div>`:''}${isAdm()&&m.id!==S.me?`<div class="row wrap"><button class="ghost" style="min-height:38px" data-act="mrole" data-id="${esc(m.id)}">Rôles</button><button class="ghost" style="min-height:38px" data-act="mpw" data-id="${esc(m.id)}">Mot de passe</button><button class="ghost" style="min-height:38px" data-act="mact" data-id="${esc(m.id)}">${m.actif===false?'Réactiver':'Désactiver'}</button></div>`:''}</div></li>`).join('')}</ul></section>
+ <section class="card"><div class="row sp wrap"><h3>Équipe</h3><button data-act="madd">+ Ajouter un membre</button></div><ul class="list">${S.membres.map(m=>`<li><div class="row sp wrap"><div><b>${esc(m.nom)}</b>${m.externe?' <span class="chip">externe</span>':''}${m.actif===false?' <span class="chip bad">désactivé</span>':''}<div class="small muted">${m.bureau?esc(burNom(m.bureau))+' · ':''}${esc(m.roles.map(r=>ROLES[r]||r).join(' + '))} · ${esc(m.remun||'')}${m.pct!=null?` · ${m.pct} %`:''} · ${esc(m.tel||'')}</div></div>${isAdm()&&m.id===S.me?`<div class="row wrap"><button class="ghost" style="min-height:38px" data-act="mrole" data-id="${esc(m.id)}">${BUR().length?'Rôles et bureau':'Rôles'}</button></div>`:''}${isAdm()&&m.id!==S.me?`<div class="row wrap"><button class="ghost" style="min-height:38px" data-act="mrole" data-id="${esc(m.id)}">${BUR().length?'Rôles et bureau':'Rôles'}</button><button class="ghost" style="min-height:38px" data-act="mpw" data-id="${esc(m.id)}">Mot de passe</button><button class="ghost" style="min-height:38px" data-act="mact" data-id="${esc(m.id)}">${m.actif===false?'Réactiver':'Désactiver'}</button></div>`:''}</div></li>`).join('')}</ul></section>
  <section class="card"><h3>Partenaires, systèmes, services</h3>
  <label for="n-part">Nouveau partenaire</label><div class="row"><input id="n-part" placeholder="Nom du partenaire"><button data-act="padd">Ajouter</button></div>
  <label for="n-sys">Nouveau système propre</label><div class="row"><input id="n-sys" placeholder="Ex. Amadeus"><button data-act="sadd">Ajouter</button></div>
  <label for="n-svc">Nouveau type de service</label><div class="row"><input id="n-svc" placeholder="Ex. Impression, Visa Canada"><button data-act="tsadd">Ajouter</button></div>
  <p class="small muted">Services actuels : ${esc(S.typesServices.map(t=>t.nom).join(', '))}</p></section>
+ <section class="card"><h3>Bureaux / succursales</h3><p class="small muted" style="margin-top:0">Une seule agence, plusieurs bureaux (ex. Kinshasa Gombe, Lubumbashi). Chaque employé est rattaché à son bureau ; le propriétaire voit tout ou un bureau à la fois.</p>
+ <ul class="list">${BUR().map(b=>`<li class="row sp wrap"><div><b>${esc(b.nom)}</b><div class="small muted">${esc(b.adresse||'')}${b.tel?' · '+esc(b.tel):''} · ${S.membres.filter(m=>m.bureau===b.id).length} employé(s)</div></div><button class="ghost" style="min-height:38px" data-act="bedit2" data-id="${esc(b.id)}">Modifier</button></li>`).join('')||'<li class="muted small">Aucun bureau : toute l\'agence travaille ensemble.</li>'}</ul>
+ <button style="margin-top:8px" data-act="bnew2">+ Ajouter un bureau</button></section>
  <section class="card"><h3>Catégories de dépenses</h3><textarea id="a-cat" rows="4" aria-label="Catégories de dépenses, une par ligne">${esc(CATDEP().join('\n'))}</textarea><p class="small muted">Une catégorie par ligne.</p><button data-act="catsave">Enregistrer</button></section>
  <section class="card"><h3>Modules de l'agence</h3><label class="ck" style="border:0"><input type="checkbox" data-act="modloc" ${S.agence.modLoc!==false?'checked':''}> Sous-location (locataires, coworking)</label><label class="ck"><input type="checkbox" data-act="autofac" ${S.agence.autoFac!==false?'checked':''}> Facture automatique dès qu'un billet est émis ou qu'un service est enregistré</label><p class="small muted">Visible dans Services → Sous-location. Décochez si votre agence ne loue pas d'espaces.</p></section>
  <section class="card"><h3>Effets visuels (verre)</h3><p class="small muted" style="margin-top:0">En automatique, les effets sont coupés sur les téléphones faibles pour garder l'application rapide.</p><div class="seg" role="group" aria-label="Effets visuels">${[['auto','Automatique'],['on','Activés'],['off','Désactivés']].map(([k,n])=>`<button class="${(S.fx||'auto')===k?'pri':''}" data-act="fx" data-f="${k}" aria-pressed="${(S.fx||'auto')===k}">${n}</button>`).join('')}</div></section>
  ${S.isSuper?'':(()=>{const a=aboOf(S.abo);return`<section class="card"><div class="row sp wrap"><h3>Abonnement</h3><span class="chip ${a.k==='actif'?'ok':a.k==='essai'?'warn':'bad'}">${a.txt}</span></div><p class="small" style="margin-top:0">${a.k==='essai'?`Essai gratuit jusqu'au ${esc(dFull(a.fin))}.`:a.k==='actif'?`Payé jusqu'au ${esc(dFull(a.fin))}.`:'Expiré.'} ${PRIX()} $ par mois pour toute l'agence.</p><button class="pri" data-act="payer">${a.k==='actif'?'Renouveler':"Activer l'abonnement"}</button></section>`})()}
  ${isAdm()?`<section class="card"><h3>Sauvegarde</h3><p class="small" style="margin-top:0">Toutes vos données sont enregistrées en ligne automatiquement, à chaque action. Vous pouvez aussi garder une copie sur votre téléphone ou votre ordinateur.</p><button data-act="backup">Télécharger la sauvegarde Excel</button></section>`:''}
- <section class="card pink"><h3>Compte</h3><p class="small">Connecté : <b>${esc(me()?.nom||'')}</b> (${esc(me()?.tel||'')}). Les données sont enregistrées en ligne et partagées avec toute l'équipe en direct.</p><p class="small muted">Version 1.8 — 18 décembre 2026</p><button data-act="logout">Se déconnecter</button></section></div>`;
+ <section class="card pink"><h3>Compte</h3><p class="small">Connecté : <b>${esc(me()?.nom||'')}</b> (${esc(me()?.tel||'')}). Les données sont enregistrées en ligne et partagées avec toute l'équipe en direct.</p><p class="small muted">Version 1.9 — 18 décembre 2026</p><button data-act="logout">Se déconnecter</button></section></div>`;
 }
 function openMembre(){
  let cc='243';try{cc=localStorage.getItem('agence_ms_cc')||'243'}catch(e){}
@@ -1186,6 +1198,7 @@ function openMembre(){
  <div><label for="m-pw">Mot de passe de départ</label><input id="m-pw" type="text" autocomplete="off" minlength="6" required placeholder="6 caractères minimum"></div>
  <div><label for="m-remun">Rémunération</label><select id="m-remun"><option>Salaire</option><option>Commission</option><option>Salaire + commission</option></select></div>
  <div><label for="m-pct">% de commission</label><input id="m-pct" type="number" min="0" max="100" inputmode="decimal"></div></div>
+${BUR().length?`<label for="m-bur">Bureau</label><select id="m-bur"><option value="">Tous les bureaux</option>${BUR().map(b=>`<option value="${esc(b.id)}" ${curBureau()===b.id?'selected':''}>${esc(b.nom)}</option>`).join('')}</select>`:''}
  <label class="ck"><input type="checkbox" id="m-app"> Peut aussi apporter des clients (apporteur d'affaires)</label>
  <label class="ck"><input type="checkbox" id="m-ext"> Personne extérieure à l'agence</label>
  <p id="m-msg" class="small bad-t"></p><p class="small muted">Donnez ensuite à la personne son numéro et ce mot de passe pour qu'elle se connecte.</p>`;
@@ -1196,7 +1209,7 @@ function openMembre(){
   const roles=[val('m-role')];if(dform.querySelector('#m-app').checked&&!roles.includes('apporteur'))roles.push('apporteur');
   busy=true;msg.textContent='Création du compte…';
   callFn({action:'create_member',nom,phone:d,password:pw,roles,remun:val('m-remun'),pct:val('m-pct'),externe:dform.querySelector('#m-ext').checked})
-   .then(()=>{busy=false;dlg.close();log(`Nouveau membre : ${nom} (${ROLES[roles[0]]})`);save();reloadMembres();toast('Compte créé pour '+nom)})
+   .then(async()=>{busy=false;const bu=BUR().length?val('m-bur'):'';dlg.close();log(`Nouveau membre : ${nom} (${ROLES[roles[0]]})`);save();if(bu)await sb.from('membres').update({bureau:bu}).eq('agence_id',AID).eq('tel','+'+d);reloadMembres();toast('Compte créé pour '+nom)})
    .catch(err=>{busy=false;msg.textContent=err.message});
   return false;
  });
@@ -1237,9 +1250,9 @@ document.addEventListener('click',e=>{
   case'retry':boot();return;
   case'amode':showLogin('',a.dataset.f);return;
   case'mpw':{const m=S.membres.find(x=>x.id===id);openDlg('Nouveau mot de passe',`<p class="small muted">Pour ${esc(m.nom)} (${esc(m.tel)}).</p><label for="p-new">Nouveau mot de passe</label><input id="p-new" type="text" autocomplete="off" minlength="6"><p id="p-msg" class="small bad-t"></p>`,'Changer',()=>{const pw=val('p-new'),msg=dform.querySelector('#p-msg');if(pw.length<6){msg.textContent='6 caractères minimum.';return false}msg.textContent='Patientez…';callFn({action:'reset_password',membre_id:id,password:pw}).then(()=>{dlg.close();toast('Mot de passe changé')}).catch(e=>msg.textContent=e.message);return false});return}
-  case'mrole':{const m=S.membres.find(x=>x.id===id);openDlg('Rôles de '+m.nom,`${Object.entries(ROLES).map(([k,v])=>`<label class="ck"><input type="checkbox" id="r-${k}" ${m.roles.includes(k)?'checked':''}> ${esc(v)}</label>`).join('')}<p class="small muted">Le propriétaire et le gérant ont tous les droits : ils travaillent, gèrent l'équipe et les réglages, et suivent toute l'agence.</p><p id="r-msg" class="small bad-t"></p>`,'Enregistrer',()=>{const roles=Object.keys(ROLES).filter(k=>dform.querySelector('#r-'+k).checked),msg=dform.querySelector('#r-msg');if(!roles.length){msg.textContent='Choisissez au moins un rôle.';return false}
+  case'mrole':{const m=S.membres.find(x=>x.id===id);openDlg('Rôles de '+m.nom,`${BUR().length?`<label for="r-bur">Bureau</label><select id="r-bur"><option value="">Tous les bureaux</option>${BUR().map(b=>`<option value="${esc(b.id)}" ${m.bureau===b.id?'selected':''}>${esc(b.nom)}</option>`).join('')}</select>`:''}${Object.entries(ROLES).map(([k,v])=>`<label class="ck"><input type="checkbox" id="r-${k}" ${m.roles.includes(k)?'checked':''}> ${esc(v)}</label>`).join('')}<p class="small muted">Le propriétaire et le gérant ont tous les droits : ils travaillent, gèrent l'équipe et les réglages, et suivent toute l'agence.</p><p id="r-msg" class="small bad-t"></p>`,'Enregistrer',()=>{const roles=Object.keys(ROLES).filter(k=>dform.querySelector('#r-'+k).checked),msg=dform.querySelector('#r-msg');if(!roles.length){msg.textContent='Choisissez au moins un rôle.';return false}
    if(m.id===S.me&&!roles.includes('gerant')&&!roles.includes('proprietaire')){msg.textContent='Gardez le rôle gérant ou propriétaire pour votre propre compte.';return false}
-   msg.textContent='Enregistrement…';sb.from('membres').update({roles}).eq('id',id).then(({error})=>{if(error){msg.textContent='Impossible : '+error.message;return}dlg.close();log(`Rôles de ${m.nom} : ${roles.map(r=>ROLES[r]).join(' + ')}`);save();reloadMembres();toast('Rôles mis à jour')});return false});return}
+   msg.textContent='Enregistrement…';const upd={roles};if(BUR().length)upd.bureau=val('r-bur')||null;sb.from('membres').update(upd).eq('id',id).then(({error})=>{if(error){msg.textContent='Impossible : '+error.message;return}dlg.close();log(`Rôles de ${m.nom} : ${roles.map(r=>ROLES[r]).join(' + ')}`);save();reloadMembres();toast('Rôles mis à jour')});return false});return}
   case'mact':{const m=S.membres.find(x=>x.id===id),act=m.actif===false;callFn({action:'set_active',membre_id:id,actif:act}).then(()=>{toast(act?'Compte réactivé':'Compte désactivé');log(`${act?'Compte réactivé':'Compte désactivé'} : ${m.nom}`);save();reloadMembres()}).catch(e=>toast(e.message));return}
   case'more':{const v=navFor().slice(4);openDlg('Plus',`<div class="menu">${v.map(k=>`<button type="button" data-view="${k}"><span class="ic">${ico(k)}</span><b>${VIEWS[k]}</b></button>`).join('')}</div>`,null);return}
   case'fx':S.fx=a.dataset.f;break;
@@ -1267,6 +1280,7 @@ document.addEventListener('click',e=>{
   case'dsend':{const b=B(),x=(b.docs||[]).slice(-1)[0];if(!x)return;const w=window.open('','_blank');docUrl(x.path).then(u=>{const m=`Bonjour ${b.client}, voici votre billet ${b.trajet}${b.pnr?' (PNR '+b.pnr+')':''}${b.depart?', départ le '+fmtDT(b.depart):''} :\n${u}\nTéléchargez-le, le lien est valable 7 jours. Bon voyage ! — ${S.agence.nom}`;const l=wa(b.tel,m);if(w)w.location=l;else location.href=l;log(`Billet envoyé au client — ${b.client}, ${b.trajet}`);save()}).catch(e=>{if(w)w.close();toast('Envoi impossible : '+e.message)});return}
   case'ccopy':copy(clientsAll().filter(c=>c.tel).map(c=>`${c.nom} : ${c.tel}`).join('\n'));return;
   case'ag':S.ag=a.dataset.f;break;
+  case'bnew2':case'bedit2':{const b0=act==='bedit2'?BUR().find(x=>x.id===id):null;openDlg(b0?'Modifier le bureau':'Nouveau bureau',`<label for="u-n">Nom du bureau</label><input id="u-n" value="${esc(b0?.nom||'')}" placeholder="Ex. Lubumbashi centre" required><label for="u-a">Adresse</label><input id="u-a" value="${esc(b0?.adresse||'')}"><label for="u-t">Téléphone</label><input id="u-t" value="${esc(b0?.tel||'')}" inputmode="tel">`,'Enregistrer',()=>{const n=val('u-n').trim();if(!n){toast('Nom obligatoire');return false}const x={id:b0?.id||'bu'+uid(),nom:n,adresse:val('u-a').trim(),tel:val('u-t').trim()};S.agence.bureaux=BUR().filter(y=>y.id!==x.id).concat(x);log((b0?'Bureau modifié : ':'Nouveau bureau : ')+n)});return}
   case'catsave':{const l=$('#a-cat').value.split('\n').map(x=>x.trim()).filter(Boolean);if(l.length)S.agence.catDep=l;toast('Catégories enregistrées');break}
   case'dnew':openDepense();return;
   case'cOpen':openCaisse(false);return;
@@ -1317,6 +1331,7 @@ document.addEventListener('click',e=>{
 });
 function resizeImg(file,max,type){return new Promise((ok,ko)=>{const r=new FileReader();r.onerror=ko;r.onload=()=>{const im=new Image();im.onerror=ko;im.onload=()=>{const k=Math.min(1,max/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);ok(c.toDataURL(type,.82))};im.src=r.result};r.readAsDataURL(file)})}
 document.addEventListener('change',async e=>{
+ if(e.target.id==='bv'){S.bv=e.target.value;render();return}
  const up=e.target.dataset?.up;if(up){const f=e.target.files?.[0];if(!f)return;const b=S.billets.find(x=>x.id===up);toast('Envoi du fichier…');
   try{const d=await uploadDoc(f,up);b.docs=[...(b.docs||[]),d];log(`Billet joint — ${b.client}, ${b.trajet}`);save();render();toast('Billet enregistré')}catch(err){toast('Échec : '+(err.message||'réseau'))}return}
  if(e.target.id==='dpick'){const v=e.target.value;if(v){S.day=v>=today()?'':v;loadDay(v);render()}return}
