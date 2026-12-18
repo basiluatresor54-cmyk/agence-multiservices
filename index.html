@@ -583,7 +583,7 @@ const IC={
 const ico=k=>`<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${IC[k]}</svg>`;
 const ini=n=>String(n||'?').split(/\s+/).map(w=>w[0]).join('').slice(0,2).toUpperCase();
 function navFor(){let v=navFor0();if(S.isSuper)v.splice(1,0,'admin');return v}
-const svcSeg=()=>S.agence.modLoc===false?'':`<div class="tools"><div class="seg" role="group" aria-label="Services">${[['jour','Ventes'],['loc','Sous-location']].map(([k,t])=>`<button class="${(S.sv||'jour')===k?'pri':''}" data-act="sv" data-f="${k}" aria-pressed="${(S.sv||'jour')===k}">${t}</button>`).join('')}</div></div>`;
+const svcSeg=()=>`<div class="tools"><div class="seg" role="group" aria-label="Services">${[['jour','Ventes'],['visa','Visas']].concat(S.agence.modLoc===false?[]:[['loc','Sous-location']]).map(([k,t])=>`<button class="${(S.sv||'jour')===k?'pri':''}" data-act="sv" data-f="${k}" aria-pressed="${(S.sv||'jour')===k}">${t}</button>`).join('')}</div></div>`;
 function navFor0(){
  if(has('gerant'))return['jour','billets','services','argent','factures','clients','taches','partenaires','rapports','reglages'];
  const v=['jour'];if(has('agent'))v.push('billets','services','argent');v.push('taches');if(has('agent'))v.push('clients','factures');v.push('rapports');return v;
@@ -601,8 +601,8 @@ function renderTop(){
  const fit=v.length<=5,shown=fit?v:v.slice(0,4),more=fit?[]:v.slice(4);
  const btn=(k,cls='')=>`<button type="button" class="${cls}" data-view="${k}" ${k===S.view?'aria-current="page"':''}>${ico(k)}<span>${VIEWS[k]}</span></button>`;
  $('#nav').innerHTML=shown.map(k=>btn(k)).join('')+more.map(k=>btn(k,'xs')).join('')+(more.length?`<button type="button" class="mo" data-act="more" ${more.includes(S.view)?'aria-current="page"':''}>${ico('plus')}<span>Plus</span></button>`:'');
- const fab=$('#fab'),fa=!isOwn()&&(S.view==='billets'&&(has('agent')||has('gerant'))?'bnew':S.view==='services'&&(has('agent')||has('gerant'))?(S.sv==='loc'&&S.agence.modLoc!==false?'lnew':'snew'):S.view==='argent'&&(S.ag||'caisse')==='dep'?'dnew':S.view==='factures'&&(has('agent')||has('gerant'))?'fnew':S.view==='locataires'&&(has('agent')||has('gerant'))?'lnew':'');
- fab.hidden=!fa;fab.dataset.act=fa;fab.setAttribute('aria-label',fa==='bnew'?'Nouveau billet':fa==='fnew'?'Nouvelle facture':fa==='dnew'?'Nouvelle dépense':fa==='lnew'?'Nouveau locataire':'Nouveau service');
+ const fab=$('#fab'),fa=!isOwn()&&(S.view==='billets'&&(has('agent')||has('gerant'))?'bnew':S.view==='services'&&(has('agent')||has('gerant'))?(S.sv==='visa'?'vnew':S.sv==='loc'&&S.agence.modLoc!==false?'lnew':'snew'):S.view==='argent'&&(S.ag||'caisse')==='dep'?'dnew':S.view==='factures'&&(has('agent')||has('gerant'))?'fnew':S.view==='locataires'&&(has('agent')||has('gerant'))?'lnew':'');
+ fab.hidden=!fa;fab.dataset.act=fa;fab.setAttribute('aria-label',fa==='bnew'?'Nouveau billet':fa==='vnew'?'Nouveau dossier visa':fa==='fnew'?'Nouvelle facture':fa==='dnew'?'Nouvelle dépense':fa==='lnew'?'Nouveau locataire':'Nouveau service');
  $('#hd-logo').innerHTML=lgHTML();
 }
 function render(){if(!S)return;if(ensureTasks(S,today()))save();const bf=bureauFilter();if(!bf)return render0();
@@ -687,6 +687,7 @@ function alerts(){
  if(r.length)a.push(`${r.length} voyageur(s) à rappeler pour un vol aujourd'hui ou demain.`);
  const c=S.billets.filter(b=>['demande','tarif','accord','infos'].includes(b.statut));
  if(c.length)a.push(`${c.length} billet(s) en cours : ${c.map(b=>esc(b.client)+' ('+esc(ST[b.statut])+')').join(', ')}.`);
+ {const vs=(S.visas||[]).map(v=>({v,st:visaState(v)}));const rd=vs.filter(x=>x.st.rdvSoon),sk=vs.filter(x=>x.st.stuck);if(rd.length)a.push(`Rendez-vous visa dans 2 jours : ${rd.map(x=>esc(x.v.client)+' ('+esc(fmtDT(x.v.rdv))+')').join(', ')}.`);if(sk.length)a.push(`Dossiers visa bloqués depuis 7 jours ou plus : ${sk.map(x=>esc(x.v.client)).join(', ')}.`)}
  if(S.agence.modLoc!==false){const lr=(S.locataires||[]).filter(l=>l.actif!==false).map(l=>({l,st:locState(l)})).filter(x=>x.st.k==='retard');if(lr.length)a.push(`Locataires en retard : ${lr.map(x=>esc(x.l.nom)+' ('+x.st.retard+' j, '+lm(x.st.reste,x.l)+')').join(', ')}.`)}
  const so=S.billets.filter(b=>b.statut==='emis'&&solde(b)>0);
  if(so.length)a.push(`Clients qui doivent encore payer : ${so.map(b=>esc(b.client)+' '+money(solde(b))).join(', ')}.`);
@@ -812,6 +813,7 @@ function openBillet(b0,preset={}){
 
 /* ---------- SERVICES ---------- */
 function vServices(){
+ if(S.sv==='visa')return vVisas();
  if(S.sv==='loc'&&S.agence.modLoc!==false)return vLoc();
  const T=D(),l=S.services.filter(s=>s.date===T&&(sup()||s.agentId===S.me)).sort(byH).reverse();
  const mmUSD=l.filter(s=>s.typeId==='mm'&&s.devise==='$'),mmCDF=l.filter(s=>s.typeId==='mm'&&s.devise==='CDF'),oth=l.filter(s=>s.typeId!=='mm');
@@ -873,6 +875,57 @@ function openFacture(){
   dform.querySelectorAll('.chq').forEach(x=>x.hidden=val('v-mode')!=='Chèque');const t=lines().reduce((a,l)=>a+l.qte*l.pu,0);dform.querySelector('#v-sum').textContent=`Total ${money(t)} (${cdf(t)}) au taux du jour`});
 }
 
+/* ---------- VISAS ---------- */
+const ETAPES_DEF=['Consultation','Documents reçus','Formulaire rempli','Rendez-vous pris','Dossier déposé','En attente de décision','Décision','Passeport remis'];
+const DOCS_DEF=['Passeport valide (plus de 6 mois)','2 photos d\'identité','Relevés bancaires des 3 derniers mois','Réservation de billet aller-retour',"Réservation d'hôtel ou lettre d'invitation",'Assurance voyage','Attestation de travail ou registre de commerce','Formulaire de demande signé'];
+const VTYPES=()=>S.agence.typesVisa||[{id:'schengen',nom:'Visa Schengen',frais:250,consulaire:90,etapes:ETAPES_DEF,docs:DOCS_DEF}];
+const vtype=id=>VTYPES().find(t=>t.id===id)||VTYPES()[0];
+function visaState(v){const t=vtype(v.typeId),et=t.etapes||ETAPES_DEF,i=Math.min(num(v.etape),et.length-1),dc=t.docs||[],miss=dc.filter(d=>!(v.docs||{})[d]);
+ const last=(v.hist||[]).slice(-1)[0],since=last?Math.round((parseD(today())-parseD(last.date))/864e5):0,fini=i>=et.length-1||v.decision==='refuse';
+ return{t,et,i,etape:et[i],miss,since,fini,stuck:!fini&&since>=7,rdvSoon:v.rdv&&!fini&&v.rdv.slice(0,10)>=today()&&v.rdv.slice(0,10)<=addD(2)}}
+function visaMsg(v,st){const A=S.agence.nom,n=v.client;
+ if(st.miss.length&&st.i<=2)return`Bonjour ${n}, pour votre ${st.t.nom}${v.pays?' ('+v.pays+')':''}, il nous manque encore :\n${st.miss.map(d=>'• '+d).join('\n')}\nMerci de nous les apporter rapidement. — ${A}`;
+ if(v.rdv&&st.i<=4)return`Bonjour ${n}, votre rendez-vous pour le ${st.t.nom} est fixé le ${fmtDT(v.rdv)}. Venez avec tous vos documents originaux. — ${A}`;
+ if(v.decision==='accorde')return`Bonjour ${n}, bonne nouvelle : votre ${st.t.nom} est accordé. Votre passeport est disponible à l'agence. Voulez-vous que nous réservions votre billet ? — ${A}`;
+ if(v.decision==='refuse')return`Bonjour ${n}, nous sommes désolés : votre demande de ${st.t.nom} n'a pas été acceptée${v.motif?' ('+v.motif+')':''}. Passez à l'agence, nous verrons ensemble la suite. — ${A}`;
+ return`Bonjour ${n}, votre dossier de ${st.t.nom} avance : étape « ${st.etape} ». Nous vous tenons informé. (L'agence ne peut pas garantir l'obtention du visa.) — ${A}`}
+function vVisas(){
+ const ed=has('gerant')||has('agent'),f=S.vf||'cours';let L=(S.visas||[]).map(v=>({v,st:visaState(v)}));
+ const enCours=L.filter(x=>!x.st.fini);if(f==='cours')L=enCours;if(f==='fini')L=L.filter(x=>x.st.fini);
+ L.sort((a,b)=>(b.st.rdvSoon-a.st.rdvSoon)||(b.st.stuck-a.st.stuck)||String(b.v.date).localeCompare(String(a.v.date)));
+ const acc=(S.visas||[]).filter(v=>v.decision==='accorde').length,ref=(S.visas||[]).filter(v=>v.decision==='refuse').length;
+ return`<h2 class="lt">Services</h2>${svcSeg()}
+ <div class="kpis"><div><b>${enCours.length}</b><span>dossiers visa en cours</span></div><div><b>${enCours.filter(x=>x.st.rdvSoon).length}</b><span>rendez-vous dans 2 jours</span></div><div><b>${enCours.filter(x=>x.st.stuck).length}</b><span>dossiers bloqués (7 jours sans avancer)</span></div><div><b>${acc}${acc+ref?' / '+(acc+ref):''}</b><span>visas accordés</span></div></div>
+ <div class="tools"><div class="seg" role="group" aria-label="Filtrer">${[['cours','En cours'],['fini','Terminés'],['tous','Tous']].map(([k,t])=>`<button class="${f===k?'pri':''}" data-act="vf" data-f="${k}" aria-pressed="${f===k}">${t}</button>`).join('')}</div></div>
+ <div class="grid">${L.map(({v,st})=>`<article class="bil"><div class="row sp wrap"><b>${esc(v.client)}</b><span class="chip ${v.decision==='accorde'?'ok':v.decision==='refuse'?'bad':st.stuck?'bad':'warn'}">${v.decision==='accorde'?'Accordé':v.decision==='refuse'?'Refusé':esc(st.etape)}</span></div>
+ <div class="small muted">${esc(st.t.nom)}${v.pays?' · '+esc(v.pays):''} · ${esc(nameOf(v.agentId))}${v.tel?' · '+esc(v.tel):''}</div>
+ <div class="steps">${st.et.map((_,j)=>`<span class="${j<=st.i?'on':''}"></span>`).join('')}</div>
+ <div class="nums">${st.miss.length?`<span class="warn-t">${st.miss.length} document${st.miss.length>1?'s':''} manquant${st.miss.length>1?'s':''}</span>`:'<span style="color:var(--ok);font-weight:700">Documents complets</span>'}${v.rdv?`<span${st.rdvSoon?' class="bad-t"':''}>RDV ${esc(fmtDT(v.rdv))}</span>`:''}${st.stuck?`<span class="bad-t">${st.since} jours sans avancer</span>`:''}</div>
+ <div class="nums"><span>Frais agence <b>${money(v.frais)}</b></span>${num(v.consulaire)?`<span>Consulaire ${money(v.consulaire)}</span>`:''}<span>Payé ${money(v.paye)}</span>${num(v.frais)+num(v.consulaire)-num(v.paye)>0?`<span class="bad-t">Reste ${money(num(v.frais)+num(v.consulaire)-num(v.paye))}</span>`:''}</div>
+ <details style="margin-top:6px"><summary class="small" style="cursor:pointer;font-weight:650">Historique</summary><ul class="list small">${(v.hist||[]).map(h=>`<li>${esc(dShort(h.date))} ${esc(h.heure||'')} · ${esc(st.et[h.etape]||'')} · ${esc(nameOf(h.par))}</li>`).join('')}</ul></details>
+ <div class="acts">${ed&&!st.fini?`<button class="pri" data-act="vnext" data-id="${esc(v.id)}">→ ${esc(st.et[st.i+1]||'')}</button>`:''}${ed?`<button data-act="vdocs" data-id="${esc(v.id)}">Documents</button>`:''}${v.tel?`<a class="btn" href="${esc(wa(v.tel,visaMsg(v,st)))}" target="_blank" rel="noopener">${ico('wa')}Informer le client</a>`:''}${v.decision==='accorde'&&ed?`<button data-act="vbillet" data-id="${esc(v.id)}">Créer son billet</button>`:''}${ed?`<button class="ghost" data-act="vedit" data-id="${esc(v.id)}">Modifier</button>`:''}</div></article>`).join('')||`<div class="empty cta"><span>Aucun dossier visa ${f==='cours'?'en cours':'ici'}.</span>${ed?`<button class="pri" data-act="vnew">Nouveau dossier visa</button>`:''}</div>`}</div>`;
+}
+function openVisa(v0){const n=!v0,v=v0?{...v0}:{id:uid(),date:today(),client:'',tel:'',typeId:VTYPES()[0].id,pays:'',etape:0,hist:[{etape:0,date:today(),heure:hm(),par:S.me}],docs:{},rdv:'',frais:VTYPES()[0].frais??'',consulaire:VTYPES()[0].consulaire??'',paye:0,mode:'Cash',decision:'',agentId:S.me,note:''};
+ const body=`<div class="f2"><div><label for="v-cl">Client</label><input id="v-cl" value="${esc(v.client)}" list="cli-list2" autocomplete="off" required><datalist id="cli-list2">${clientsAll().slice(0,400).map(c=>`<option value="${esc(c.nom)}">${esc(c.tel)}</option>`).join('')}</datalist></div><div><label for="v-tl">WhatsApp</label><input id="v-tl" type="tel" inputmode="tel" value="${esc(v.tel)}"></div>
+ <div><label for="v-ty">Type de visa</label><select id="v-ty">${VTYPES().map(t=>`<option value="${esc(t.id)}" ${t.id===v.typeId?'selected':''}>${esc(t.nom)}</option>`).join('')}</select></div><div><label for="v-py">Pays</label><input id="v-py" value="${esc(v.pays)}" placeholder="Ex. France, Espagne"></div>
+ <div><label for="v-fr">Frais de l'agence ($)</label><input id="v-fr" type="number" min="0" step="0.01" value="${esc(v.frais)}"></div><div><label for="v-co">Frais consulaires ($)</label><input id="v-co" type="number" min="0" step="0.01" value="${esc(v.consulaire)}"></div>
+ <div><label for="v-pa">Payé par le client ($)</label><input id="v-pa" type="number" min="0" step="0.01" value="${esc(v.paye)}"></div><div><label for="v-mo">Mode de paiement</label><select id="v-mo">${MODES.map(m=>`<option ${m===v.mode?'selected':''}>${m}</option>`).join('')}</select></div>
+ <div><label for="v-rd">Rendez-vous (date et heure)</label><input id="v-rd" type="datetime-local" value="${esc(v.rdv)}"></div></div><label for="v-no">Note</label><input id="v-no" value="${esc(v.note||'')}">
+ <p class="small muted">L'agence aide le client mais ne garantit jamais l'obtention du visa.</p>`;
+ let lt=v.typeId;
+ openDlg(n?'Nouveau dossier visa':'Modifier le dossier',body,'Enregistrer',()=>{const cl=val('v-cl').trim();if(!cl){toast('Client obligatoire');return false}
+  const x={...v,client:cl,tel:val('v-tl').trim(),typeId:val('v-ty'),pays:val('v-py').trim(),frais:num(val('v-fr')),consulaire:num(val('v-co')),paye:num(val('v-pa')),mode:val('v-mo'),rdv:val('v-rd'),note:val('v-no').trim()};
+  S.visas=S.visas||[];const i=S.visas.findIndex(y=>y.id===x.id);if(i>=0)S.visas[i]=x;else S.visas.push(x);log(n?`Nouveau dossier visa — ${x.client}, ${vtype(x.typeId).nom}`:`Dossier visa modifié — ${x.client}`);
+  if(n&&x.frais>0&&autoFac())setTimeout(()=>{const t=vtype(x.typeId);newFacture({client:x.client,tel:x.tel,lignes:[{lib:`Frais de service — ${t.nom}${x.pays?' ('+x.pays+')':''}`,qte:1,pu:x.frais}].concat(x.consulaire?[{lib:'Frais consulaires',qte:1,pu:x.consulaire}]:[]),paye:x.paye,mode:x.mode,ref:'v:'+x.id}).then(f=>{render();toast('Facture '+f.num+' créée automatiquement')}).catch(()=>{})},50);
+ },()=>{const t=vtype(val('v-ty'));if(t.id!==lt){lt=t.id;dform.querySelector('#v-fr').value=t.frais??'';dform.querySelector('#v-co').value=t.consulaire??''}
+  const ti=dform.querySelector('#v-tl');if(!ti.value){const c=clientsAll().find(c=>c.nom.toLowerCase()===val('v-cl').trim().toLowerCase()&&c.tel);if(c)ti.value=c.tel}});
+}
+function openVisaDocs(v){const st=visaState(v);openDlg('Documents — '+v.client,`${(st.t.docs||[]).map((d,i)=>`<label class="ck"><input type="checkbox" id="vd-${i}" ${(v.docs||{})[d]?'checked':''}> ${esc(d)}</label>`).join('')||'<p class="muted">Aucun document défini pour ce type de visa (Réglages → Types de visa).</p>'}`,'Enregistrer',()=>{v.docs={};(st.t.docs||[]).forEach((d,i)=>{if(dform.querySelector('#vd-'+i).checked)v.docs[d]=true});const m=(st.t.docs||[]).filter(d=>!v.docs[d]).length;log(`Documents visa — ${v.client} : ${m?m+' manquant(s)':'complets'}`)})}
+function openTypeVisa(t0){const n=!t0,t=t0||{id:'vt'+uid(),nom:'',frais:'',consulaire:'',etapes:ETAPES_DEF,docs:DOCS_DEF};
+ openDlg(n?'Nouveau type de visa':'Modifier le type de visa',`<label for="tv-n">Nom</label><input id="tv-n" value="${esc(t.nom)}" placeholder="Ex. Visa Canada (visiteur)"><div class="f2"><div><label for="tv-f">Frais de l'agence ($)</label><input id="tv-f" type="number" min="0" value="${esc(t.frais??'')}"></div><div><label for="tv-c">Frais consulaires ($)</label><input id="tv-c" type="number" min="0" value="${esc(t.consulaire??'')}"></div></div>
+ <label for="tv-e">Étapes (une par ligne, dans l'ordre)</label><textarea id="tv-e" rows="7">${esc((t.etapes||[]).join('\n'))}</textarea><label for="tv-d">Documents à demander (un par ligne)</label><textarea id="tv-d" rows="7">${esc((t.docs||[]).join('\n'))}</textarea>`,'Enregistrer',()=>{const nom=val('tv-n').trim(),et=val('tv-e').split('\n').map(x=>x.trim()).filter(Boolean);if(!nom||et.length<2){toast('Nom et au moins 2 étapes');return false}
+  const x={id:t.id,nom,frais:num(val('tv-f')),consulaire:num(val('tv-c')),etapes:et,docs:val('tv-d').split('\n').map(x=>x.trim()).filter(Boolean)};S.agence.typesVisa=VTYPES().filter(y=>y.id!==x.id).concat(x);log((n?'Nouveau type de visa : ':'Type de visa modifié : ')+nom)})}
+
 /* ---------- ARGENT ---------- */
 const CATDEP=()=>S.agence.catDep||['Loyer du bureau','Électricité','Internet','Transport','Salaires','Fournitures','Publicité','Crédit téléphone','Taxes et frais','Autres'];
 const isCash=m=>!m||m==='Cash';
@@ -880,6 +933,7 @@ function caisseCalc(d){
  const o={$:{in:[],out:[]},CDF:{in:[],out:[]}},P=(dv,dir,lib,mt)=>{mt=num(mt);if(mt)o[dv==='CDF'?'CDF':'$'][dir].push({lib,mt})};
  S.billets.filter(b=>(b.dateEmis||b.date)===d&&b.statut!=='annule'&&isCash(b.mode)).forEach(b=>P('$','in',`Billet ${b.client} ${b.trajet}`,b.paye));
  S.services.filter(x=>x.date===d).forEach(x=>{if(x.typeId==='mm'){if(x.operation==='Dépôt')P(x.devise,'in',`Mobile Money dépôt ${x.client||''}`,x.montant);else P(x.devise,'out',`Mobile Money retrait ${x.client||''}`,x.montant)}else if(isCash(x.mode))P('$','in',`${typeNom(x.typeId)} ${x.client}`,x.prix)});
+ (S.visas||[]).filter(v=>v.date===d&&isCash(v.mode)).forEach(v=>P('$','in',`Visa ${v.client}`,v.paye));
  (S.loyers||[]).filter(v=>v.date===d&&isCash(v.mode)).forEach(v=>P(v.devise,'in',`Loyer ${((S.locataires||[]).find(l=>l.id===v.lid)||{}).nom||''}`,v.montant));
  (S.factures||[]).filter(f=>f.date===d&&!f.ref&&isCash(f.mode)).forEach(f=>P('$','in',`Facture ${f.num}`,f.paye));
  (S.depenses||[]).filter(x=>x.date===d&&isCash(x.mode)).forEach(x=>P(x.devise,'out',`Dépense : ${x.cat}${x.lib?' — '+x.lib:''}`,x.montant));
@@ -890,11 +944,12 @@ function monthRev(mo){
  const inM=d=>String(d||'').slice(0,7)===mo,em=S.billets.filter(b=>b.statut==='emis'&&inM(b.dateEmis||b.date)),sv=S.services.filter(x=>inM(x.date));
  const r={billets:em.reduce((a,b)=>a+gain(b),0),services:sv.filter(x=>x.typeId!=='mm').reduce((a,x)=>a+svcGain(x),0),
   mm:sv.filter(x=>x.typeId==='mm'&&(x.devise||'$')==='$').reduce((a,x)=>a+num(x.commission),0),mmCDF:sv.filter(x=>x.typeId==='mm'&&x.devise==='CDF').reduce((a,x)=>a+num(x.commission),0),
-  loyers:(S.loyers||[]).filter(v=>inM(v.date)&&(v.devise||'$')==='$').reduce((a,v)=>a+num(v.montant),0),loyersCDF:(S.loyers||[]).filter(v=>inM(v.date)&&v.devise==='CDF').reduce((a,v)=>a+num(v.montant),0),
+  visas:(S.visas||[]).filter(v=>inM(v.date)).reduce((a,v)=>a+num(v.frais),0),loyers:(S.loyers||[]).filter(v=>inM(v.date)&&(v.devise||'$')==='$').reduce((a,v)=>a+num(v.montant),0),loyersCDF:(S.loyers||[]).filter(v=>inM(v.date)&&v.devise==='CDF').reduce((a,v)=>a+num(v.montant),0),
   dep:(S.depenses||[]).filter(x=>inM(x.date)&&(x.devise||'$')==='$').reduce((a,x)=>a+num(x.montant),0),depCDF:(S.depenses||[]).filter(x=>inM(x.date)&&x.devise==='CDF').reduce((a,x)=>a+num(x.montant),0)};
- r.rev=r.billets+r.services+r.mm+r.loyers;r.net=r.rev-r.dep;r.netCDF=r.mmCDF+r.loyersCDF-r.depCDF;r.netTot=r.net+(num(S.agence.taux)?r.netCDF/num(S.agence.taux):0);return r;}
+ r.rev=r.billets+r.services+r.visas+r.mm+r.loyers;r.net=r.rev-r.dep;r.netCDF=r.mmCDF+r.loyersCDF-r.depCDF;r.netTot=r.net+(num(S.agence.taux)?r.netCDF/num(S.agence.taux):0);return r;}
 function creances(){const L=[];
  S.billets.filter(b=>b.statut==='emis'&&solde(b)>0).forEach(b=>L.push({nom:b.client,tel:b.tel,mt:solde(b),dv:'$',quoi:`Billet ${b.trajet}`,date:b.dateEmis||b.date}));
+ (S.visas||[]).filter(v=>num(v.frais)+num(v.consulaire)-num(v.paye)>0&&v.decision!=='refuse').forEach(v=>L.push({nom:v.client,tel:v.tel,mt:num(v.frais)+num(v.consulaire)-num(v.paye),dv:'$',quoi:'Dossier visa',date:v.date}));
  S.factures.filter(f=>!f.ref&&facTot(f)-num(f.paye)>0).forEach(f=>L.push({nom:f.client,tel:f.tel,mt:facTot(f)-num(f.paye),dv:'$',quoi:'Facture '+f.num,date:f.date}));
  (S.locataires||[]).map(l=>({l,st:locState(l)})).filter(x=>x.st.k==='retard').forEach(({l,st})=>L.push({nom:l.nom,tel:l.tel,mt:st.reste,dv:l.devise||'$',quoi:`Loyer (${st.retard} j de retard)`,date:ymd(st.next)}));
  return L.sort((a,b)=>String(a.date).localeCompare(String(b.date)));}
@@ -923,7 +978,7 @@ function vArgent(){
  }
  if(sub==='benef'&&adm){
   const mo=d.slice(0,7),r=monthRev(mo),mname=parseD(d).toLocaleDateString('fr-FR',{month:'long',year:'numeric'});
-  const parts=[['Billetterie',r.billets],['Services',r.services],['Mobile Money',r.mm],['Sous-location',r.loyers]],mx=Math.max(1,...parts.map(p=>p[1]),r.dep);
+  const parts=[['Billetterie',r.billets],['Visas',r.visas],['Services',r.services],['Mobile Money',r.mm],['Sous-location',r.loyers]],mx=Math.max(1,...parts.map(p=>p[1]),r.dep);
   const months=[...Array(6)].map((_,i)=>{const x=parseD(d);x.setDate(1);x.setMonth(x.getMonth()-5+i);return ymd(x).slice(0,7)}),nets=months.map(m=>({m,r:monthRev(m)})),mx2=Math.max(1,...nets.map(n=>Math.abs(n.r.net)));
   h+=`<div class="kpis"><div><b>${money(r.net)}</b><span>bénéfice net de ${esc(mname)}</span></div><div><b>${money(r.rev)}</b><span>revenus de l'agence</span></div><div><b>${money(r.dep)}</b><span>dépenses</span></div>${r.netCDF?`<div><b>${money(r.netCDF,'CDF')}</b><span>solde en CDF (Mobile Money, loyers, dépenses)</span></div>`:''}</div>
   <div class="grid"><section class="card"><h3>D'où vient l'argent</h3>${parts.map(([k,v])=>`<div style="margin:10px 0"><div class="row sp"><span>${k}</span><b>${money(v)}</b></div><div style="height:10px;border-radius:5px;background:var(--ln)"><div style="height:10px;border-radius:5px;background:var(--brand);width:${(Math.max(0,v)/mx*100).toFixed(1)}%"></div></div></div>`).join('')}<div style="margin:10px 0"><div class="row sp"><span>Dépenses</span><b style="color:var(--bad)">−${money(r.dep)}</b></div><div style="height:10px;border-radius:5px;background:var(--ln)"><div style="height:10px;border-radius:5px;background:var(--bad);width:${(r.dep/mx*100).toFixed(1)}%"></div></div></div>
@@ -959,6 +1014,7 @@ function clientsAll(){const M=new Map();
   const c=M.get(k)||{nom,tel:tel||'',n:0,total:0,last:'',hist:[]};if(tel&&!c.tel)c.tel=tel;c.n++;c.total+=num(mt);if(String(date)>c.last){c.last=String(date);c.nom=nom}c.hist.push({date:String(date),quoi,mt:num(mt)});M.set(k,c)};
  S.billets.filter(b=>b.statut!=='annule').forEach(b=>add(b.client,b.tel,b.dateEmis||b.date,b.statut==='emis'?total(b):0,`Billet ${b.trajet} (${ST[b.statut]})`));
  S.services.filter(x=>x.typeId!=='mm').forEach(x=>add(x.client,x.tel,x.date,x.prix,typeNom(x.typeId)));
+ (S.visas||[]).forEach(v=>add(v.client,v.tel,v.date,v.frais,'Visa '+vtype(v.typeId).nom));
  (S.locataires||[]).forEach(l=>add(l.nom,l.tel,l.entree,0,'Locataire'+(l.espace?' — '+l.espace:'')));
  (S.factures||[]).filter(f=>!f.ref).forEach(f=>add(f.client,f.tel,f.date,facTot(f),'Facture '+f.num));
  return[...M.values()].sort((a,b)=>b.last.localeCompare(a.last));}
@@ -1129,6 +1185,7 @@ function rapport(pid,d){
  if(sor.length)L.push('Sorties :',...sor.map(({s,r})=>`• ${s.heure}–${r?r.heure:'pas encore revenu'} ${s.motif} (${s.lieu})${r?.note?' — '+r.note:''}`));
  L.push(`Tâches : ${dn.length}/${tk.length} faites${tk.length-dn.length?` (restent : ${tk.filter(t=>t.statut!=='fait').map(t=>t.titre).join(', ')})`:''}`);
  if(m.roles.includes('agent')||bl.length)L.push(`Billets émis : ${bl.length} · encaissé ${money(bl.reduce((a,b)=>a+num(b.paye),0))} · gain agence ${money(bl.reduce((a,b)=>a+gain(b),0))}`);
+ const vz=(S.visas||[]).filter(v=>(v.hist||[]).some(h=>h.date===d&&h.par===pid));if(vz.length)L.push(`Dossiers visa avancés : ${vz.length} (${vz.map(v=>v.client).join(', ')})`);
  const ly=(S.loyers||[]).filter(v=>v.date===d&&v.par===pid);if(ly.length)L.push(`Loyers encaissés : ${ly.length} versement(s)`);
  if(sv.length)L.push(`Services : ${sv.length} (${sv.map(s=>typeNom(s.typeId)).join(', ')})`);
  if(rp.length)L.push(`Voyageurs rappelés : ${rp.length}`);
@@ -1179,6 +1236,7 @@ function vReglages(){
  <label for="n-sys">Nouveau système propre</label><div class="row"><input id="n-sys" placeholder="Ex. Amadeus"><button data-act="sadd">Ajouter</button></div>
  <label for="n-svc">Nouveau type de service</label><div class="row"><input id="n-svc" placeholder="Ex. Impression, Visa Canada"><button data-act="tsadd">Ajouter</button></div>
  <p class="small muted">Services actuels : ${esc(S.typesServices.map(t=>t.nom).join(', '))}</p></section>
+ <section class="card"><h3>Types de visa</h3><p class="small muted" style="margin-top:0">Pour chaque visa : vos frais, les étapes et les documents à demander.</p><ul class="list">${VTYPES().map(t=>`<li class="row sp wrap"><div><b>${esc(t.nom)}</b><div class="small muted">${(t.etapes||[]).length} étapes · ${(t.docs||[]).length} documents · frais ${money(t.frais)}</div></div><button class="ghost" style="min-height:38px" data-act="tvedit" data-id="${esc(t.id)}">Modifier</button></li>`).join('')}</ul><button style="margin-top:8px" data-act="tvnew">+ Ajouter un type de visa</button></section>
  <section class="card"><h3>Bureaux / succursales</h3><p class="small muted" style="margin-top:0">Une seule agence, plusieurs bureaux (ex. Kinshasa Gombe, Lubumbashi). Chaque employé est rattaché à son bureau ; le propriétaire voit tout ou un bureau à la fois.</p>
  <ul class="list">${BUR().map(b=>`<li class="row sp wrap"><div><b>${esc(b.nom)}</b><div class="small muted">${esc(b.adresse||'')}${b.tel?' · '+esc(b.tel):''} · ${S.membres.filter(m=>m.bureau===b.id).length} employé(s)</div></div><button class="ghost" style="min-height:38px" data-act="bedit2" data-id="${esc(b.id)}">Modifier</button></li>`).join('')||'<li class="muted small">Aucun bureau : toute l\'agence travaille ensemble.</li>'}</ul>
  <button style="margin-top:8px" data-act="bnew2">+ Ajouter un bureau</button></section>
@@ -1187,7 +1245,7 @@ function vReglages(){
  <section class="card"><h3>Effets visuels (verre)</h3><p class="small muted" style="margin-top:0">En automatique, les effets sont coupés sur les téléphones faibles pour garder l'application rapide.</p><div class="seg" role="group" aria-label="Effets visuels">${[['auto','Automatique'],['on','Activés'],['off','Désactivés']].map(([k,n])=>`<button class="${(S.fx||'auto')===k?'pri':''}" data-act="fx" data-f="${k}" aria-pressed="${(S.fx||'auto')===k}">${n}</button>`).join('')}</div></section>
  ${S.isSuper?'':(()=>{const a=aboOf(S.abo);return`<section class="card"><div class="row sp wrap"><h3>Abonnement</h3><span class="chip ${a.k==='actif'?'ok':a.k==='essai'?'warn':'bad'}">${a.txt}</span></div><p class="small" style="margin-top:0">${a.k==='essai'?`Essai gratuit jusqu'au ${esc(dFull(a.fin))}.`:a.k==='actif'?`Payé jusqu'au ${esc(dFull(a.fin))}.`:'Expiré.'} ${PRIX()} $ par mois pour toute l'agence.</p><button class="pri" data-act="payer">${a.k==='actif'?'Renouveler':"Activer l'abonnement"}</button></section>`})()}
  ${isAdm()?`<section class="card"><h3>Sauvegarde</h3><p class="small" style="margin-top:0">Toutes vos données sont enregistrées en ligne automatiquement, à chaque action. Vous pouvez aussi garder une copie sur votre téléphone ou votre ordinateur.</p><button data-act="backup">Télécharger la sauvegarde Excel</button></section>`:''}
- <section class="card pink"><h3>Compte</h3><p class="small">Connecté : <b>${esc(me()?.nom||'')}</b> (${esc(me()?.tel||'')}). Les données sont enregistrées en ligne et partagées avec toute l'équipe en direct.</p><p class="small muted">Version 1.9 — 18 décembre 2026</p><button data-act="logout">Se déconnecter</button></section></div>`;
+ <section class="card pink"><h3>Compte</h3><p class="small">Connecté : <b>${esc(me()?.nom||'')}</b> (${esc(me()?.tel||'')}). Les données sont enregistrées en ligne et partagées avec toute l'équipe en direct.</p><p class="small muted">Version 2.0 — 18 décembre 2026</p><button data-act="logout">Se déconnecter</button></section></div>`;
 }
 function openMembre(){
  let cc='243';try{cc=localStorage.getItem('agence_ms_cc')||'243'}catch(e){}
@@ -1280,6 +1338,16 @@ document.addEventListener('click',e=>{
   case'dsend':{const b=B(),x=(b.docs||[]).slice(-1)[0];if(!x)return;const w=window.open('','_blank');docUrl(x.path).then(u=>{const m=`Bonjour ${b.client}, voici votre billet ${b.trajet}${b.pnr?' (PNR '+b.pnr+')':''}${b.depart?', départ le '+fmtDT(b.depart):''} :\n${u}\nTéléchargez-le, le lien est valable 7 jours. Bon voyage ! — ${S.agence.nom}`;const l=wa(b.tel,m);if(w)w.location=l;else location.href=l;log(`Billet envoyé au client — ${b.client}, ${b.trajet}`);save()}).catch(e=>{if(w)w.close();toast('Envoi impossible : '+e.message)});return}
   case'ccopy':copy(clientsAll().filter(c=>c.tel).map(c=>`${c.nom} : ${c.tel}`).join('\n'));return;
   case'ag':S.ag=a.dataset.f;break;
+  case'vf':S.vf=a.dataset.f;break;
+  case'vnew':openVisa();return;
+  case'vedit':openVisa((S.visas||[]).find(x=>x.id===id));return;
+  case'vdocs':openVisaDocs((S.visas||[]).find(x=>x.id===id));return;
+  case'vbillet':{const v=(S.visas||[]).find(x=>x.id===id);openBillet(null,{client:v.client,tel:v.tel});return}
+  case'vnext':{const v=(S.visas||[]).find(x=>x.id===id),st=visaState(v),nx=st.i+1;if(nx>=st.et.length)return;
+   if(/^\s*d[ée]cision\s*$/i.test(st.et[nx])){openDlg('Décision — '+v.client,`<label class="ck"><input type="radio" name="dec" id="dc-a" checked> Visa accordé</label><label class="ck"><input type="radio" name="dec" id="dc-r"> Visa refusé</label><label for="dc-m">Motif du refus (si refusé)</label><input id="dc-m">`,'Enregistrer',()=>{v.etape=nx;v.decision=dform.querySelector('#dc-a').checked?'accorde':'refuse';v.motif=val('dc-m').trim();v.hist=[...(v.hist||[]),{etape:nx,date:today(),heure:hm(),par:S.me}];log(`Visa ${v.decision==='accorde'?'accordé':'refusé'} — ${v.client}`)});return}
+   v.etape=nx;v.hist=[...(v.hist||[]),{etape:nx,date:today(),heure:hm(),par:S.me}];log(`Visa — ${v.client} : ${st.et[nx]}`);break}
+  case'tvnew':openTypeVisa();return;
+  case'tvedit':openTypeVisa(VTYPES().find(t=>t.id===id));return;
   case'bnew2':case'bedit2':{const b0=act==='bedit2'?BUR().find(x=>x.id===id):null;openDlg(b0?'Modifier le bureau':'Nouveau bureau',`<label for="u-n">Nom du bureau</label><input id="u-n" value="${esc(b0?.nom||'')}" placeholder="Ex. Lubumbashi centre" required><label for="u-a">Adresse</label><input id="u-a" value="${esc(b0?.adresse||'')}"><label for="u-t">Téléphone</label><input id="u-t" value="${esc(b0?.tel||'')}" inputmode="tel">`,'Enregistrer',()=>{const n=val('u-n').trim();if(!n){toast('Nom obligatoire');return false}const x={id:b0?.id||'bu'+uid(),nom:n,adresse:val('u-a').trim(),tel:val('u-t').trim()};S.agence.bureaux=BUR().filter(y=>y.id!==x.id).concat(x);log((b0?'Bureau modifié : ':'Nouveau bureau : ')+n)});return}
   case'catsave':{const l=$('#a-cat').value.split('\n').map(x=>x.trim()).filter(Boolean);if(l.length)S.agence.catDep=l;toast('Catégories enregistrées');break}
   case'dnew':openDepense();return;
