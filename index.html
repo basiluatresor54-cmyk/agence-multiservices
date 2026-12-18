@@ -225,6 +225,10 @@ html.glass .dpick{background:var(--gl2);border-color:var(--glb)}
 label.upbtn{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 16px;border-radius:14px;border:1px solid var(--ln);background:var(--card);font-weight:650;cursor:pointer;position:relative;font-size:16px}
 html.glass label.upbtn{background:var(--gl2);border-color:var(--glb)}
 label.upbtn input{position:absolute;inset:0;opacity:0;width:100%;cursor:pointer;min-height:0}
+nav.nav button{position:relative}.nbadge{position:absolute;top:4px;right:calc(50% - 22px);min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--bad);color:#fff;font:700 11px/18px system-ui;font-style:normal;text-align:center}
+.msg{border-left:4px solid var(--brand)}.msg.alerte{border-left-color:var(--bad)}.msg.reunion{border-left-color:var(--warn)}.msg.unread{background:light-dark(#f0fdfa,rgba(94,234,212,.08))}
+.bar{height:10px;border-radius:5px;background:var(--ln);overflow:hidden}.bar i{display:block;height:100%;border-radius:5px;background:var(--brand)}.bar i.ok{background:var(--ok)}
+.rcp{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
 h3.rsg{font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mu);margin:18px 6px 6px;font-weight:600}
 .rsl{background:var(--card);border-radius:18px;overflow:hidden}
 html.glass .rsl{background:var(--gl);backdrop-filter:blur(22px) saturate(1.6);-webkit-backdrop-filter:blur(22px) saturate(1.6);border:.5px solid var(--glb);box-shadow:var(--gls)}
@@ -355,7 +359,7 @@ function ensureTasks(S,d){let n=0;
 /* ---------- EN LIGNE (Supabase) ---------- */
 const SB_URL='https://nfhvmddbrmxursoreubi.supabase.co',SB_KEY='sb_publishable_m7sar76-1ZQuwlUXD_TBYA_qSkZvi6n',DOMAIN='tel.basilua-agence.app';
 const sb=window.supabase?.createClient?window.supabase.createClient(SB_URL,SB_KEY,{auth:{persistSession:true,autoRefreshToken:true,storageKey:'agence_ms_auth'}}):null;
-const KINDS={depense:'depenses',caisse:'caisses',visa:'visas',paie:'paies',prospect:'prospects',visite:'visites',demande:'demandes',billet:'billets',service:'services',reglement:'reglements',tache:'taches',presence:'presence',cloture:'clotures',fil:'fil',facture:'factures',locataire:'locataires',loyer:'loyers'};
+const KINDS={depense:'depenses',caisse:'caisses',visa:'visas',paie:'paies',prospect:'prospects',visite:'visites',demande:'demandes',billet:'billets',service:'services',reglement:'reglements',tache:'taches',presence:'presence',cloture:'clotures',fil:'fil',facture:'factures',locataire:'locataires',loyer:'loyers',message:'messages',objectif:'objectifs'};
 const PREF='agence_ms_prefs',CACHE='agence_ms_cache';
 let S=null,AID=null,snap={},pendingRender=false,syncT=null,syncing=false,chan=null;
 const prefs=()=>{try{return JSON.parse(localStorage.getItem(PREF)||'{}')}catch(e){return{}}};
@@ -418,7 +422,7 @@ addEventListener('online',()=>sync());
 const mapM=m=>({id:m.id,nom:m.nom,tel:m.tel,bureau:m.bureau||'',salaire:m.salaire==null?undefined:Number(m.salaire),roles:m.roles||[],remun:m.remun,pct:m.pct==null?undefined:Number(m.pct),externe:m.externe,actif:m.actif,userId:m.user_id});
 async function loadRecords(){
  const since=new Date(Date.now()-60*864e5).toISOString(),all=[];
- const qs=[q=>q.in('kind',['billet','service','reglement','facture','locataire','loyer','depense','caisse','visa','paie','prospect','visite','demande']),q=>q.in('kind',['tache','presence','cloture','fil']).gte('created_at',since)];
+ const qs=[q=>q.in('kind',['billet','service','reglement','facture','locataire','loyer','depense','caisse','visa','paie','prospect','visite','demande','message','objectif']),q=>q.in('kind',['tache','presence','cloture','fil']).gte('created_at',since)];
  for(const f of qs)for(let from=0;;from+=1000){const{data,error}=await f(sb.from('records').select('id,kind,data').eq('agence_id',AID)).order('created_at').range(from,from+999);if(error)throw error;all.push(...data);if(data.length<1000)break}
  return all;
 }
@@ -454,8 +458,8 @@ function subscribe(){
 }
 addEventListener('pointerdown',()=>{try{if(S&&me()&&'Notification'in window&&Notification.permission==='default'&&!sessionStorage.getItem('agence_ms_nask')){sessionStorage.setItem('agence_ms_nask','1');Notification.requestPermission().then(()=>{if(S.view==='reglages')render()})}}catch(_){}},true);
 function notifyRec(r){try{if(r.updated_by&&me()?.userId&&r.updated_by===me().userId)return;if(snap[r.kind+':'+r.id])return;
- let t='';if(r.kind==='fil'&&isAdm())t=`${nameOf(r.data.pid)} — ${r.data.txt}`;else if(r.kind==='demande'&&isAdm())t=`Nouvelle demande de ${r.data.type} à valider`;else if(r.kind==='tache'&&!r.data.tpl&&(r.data.pid===S.me||r.data.pid==='equipe'))t=`Nouvelle tâche : ${r.data.titre}`;
- if(!t)return;toast(t);if('Notification'in window&&Notification.permission==='granted'&&document.hidden)new Notification(S.agence.nom,{body:t,icon:'icon-192.png',tag:r.id})}catch(_){}}
+ let t='';if(r.kind==='fil'&&isAdm())t=`${nameOf(r.data.pid)} — ${r.data.txt}`;else if(r.kind==='demande'&&isAdm())t=`Nouvelle demande de ${r.data.type} à valider`;else if(r.kind==='message'&&r.data.type!=='lu'&&r.data.de!==S.me&&msgFor(r.data,S.me))t=`${MSGT[r.data.type]} — ${nameOf(r.data.de)} : ${r.data.titre||r.data.txt}`;else if(r.kind==='message'&&r.data.type==='lu'&&r.data.rep&&(S.messages||[]).some(m=>m.id===r.data.ref&&m.de===S.me))t=`${nameOf(r.data.pid)} : ${r.data.rep==='oui'?'sera à la réunion':'ne pourra pas venir à la réunion'}`;else if(r.kind==='objectif'&&r.data.pid===S.me)t='Vos objectifs de la semaine ont été fixés';else if(r.kind==='tache'&&!r.data.tpl&&(r.data.pid===S.me||r.data.pid==='equipe'))t=`Nouvelle tâche : ${r.data.titre}`;
+ if(!t)return;toast(t);const urg=r.kind==='message'&&r.data.type==='alerte';if(urg&&navigator.vibrate)navigator.vibrate([200,100,200]);if('Notification'in window&&Notification.permission==='granted'&&(document.hidden||urg))new Notification((urg?'ALERTE — ':'')+S.agence.nom,{body:t,icon:'icon-192.png',tag:r.id,requireInteraction:urg})}catch(_){}}
 async function callFn(body){
  const{data,error}=await sb.functions.invoke('agence-auth',{body});
  if(error){let m='Erreur de connexion, réessayez.';try{const j=await error.context.json();if(j?.error)m=j.error}catch(_){}throw new Error(m)}
@@ -582,8 +586,9 @@ dform.addEventListener('input',e=>{if(e.target.id==='f-com')e.target.dataset.man
 const val=id=>dform.querySelector('#'+id)?.value??'';
 
 /* ---------- navigation ---------- */
-const VIEWS={prospects:'Prospects',argent:'Argent',clients:'Clients',admin:'Agences',jour:"Aujourd'hui",billets:'Billets',services:'Services',locataires:'Locataires',factures:'Factures',partenaires:'Partenaires',taches:'Tâches',rapports:'Rapports',reglages:'Réglages'};
+const VIEWS={equipe:'Équipe',prospects:'Prospects',argent:'Argent',clients:'Clients',admin:'Agences',jour:"Aujourd'hui",billets:'Billets',services:'Services',locataires:'Locataires',factures:'Factures',partenaires:'Partenaires',taches:'Tâches',rapports:'Rapports',reglages:'Réglages'};
 const IC={
+ equipe:'<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/><path d="M8.5 11h7M8.5 14.5h4"/>',
  bell:'<path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/>',
  jour:'<path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
  billets:'<path d="M22 2 11 13"/><path d="M22 2l-7 20-4-9-9-4z"/>',
@@ -608,7 +613,8 @@ const ico=k=>`<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${IC[k]}</sv
 const ini=n=>String(n||'?').split(/\s+/).map(w=>w[0]).join('').slice(0,2).toUpperCase();
 function navFor(){let v=navFor0();if(S.isSuper)v.splice(1,0,'admin');return v}
 const svcSeg=()=>`<div class="tools"><div class="seg" role="group" aria-label="Services">${[['jour','Ventes'],['visa','Visas']].concat(S.agence.modLoc===false?[]:[['loc','Sous-location']]).map(([k,t])=>`<button class="${(S.sv||'jour')===k?'pri':''}" data-act="sv" data-f="${k}" aria-pressed="${(S.sv||'jour')===k}">${t}</button>`).join('')}</div></div>`;
-function navFor0(){
+function navFor0(){const v=navFor00(),i=Math.min(4,v.length);v.splice(i,0,'equipe');return v}
+function navFor00(){
  if(has('gerant'))return['jour','billets','services','argent','prospects','factures','clients','taches','partenaires','rapports','reglages'];
  const v=['jour'];if(has('agent'))v.push('billets','services','argent');v.push('prospects','taches');if(has('agent'))v.push('clients','factures');v.push('rapports');return v;
 }
@@ -625,6 +631,7 @@ function renderTop(){
  const fit=v.length<=5,shown=fit?v:v.slice(0,4),more=fit?[]:v.slice(4);
  const btn=(k,cls='')=>`<button type="button" class="${cls}" data-view="${k}" ${k===S.view?'aria-current="page"':''}>${ico(k)}<span>${VIEWS[k]}</span></button>`;
  $('#nav').innerHTML=shown.map(k=>btn(k)).join('')+more.map(k=>btn(k,'xs')).join('')+(more.length?`<button type="button" class="mo" data-act="more" ${more.includes(S.view)?'aria-current="page"':''}>${ico('plus')}<span>Plus</span></button>`:'');
+ {const n=unread().length;if(n){const B=`<i class="nbadge">${n>9?'9+':n}</i>`;$('#nav').querySelectorAll('[data-view="equipe"]').forEach(x=>x.insertAdjacentHTML('beforeend',B));if(more.includes('equipe'))$('#nav').querySelector('.mo')?.insertAdjacentHTML('beforeend',B)}}
  const fab=$('#fab'),fa=!isOwn()&&(S.view==='billets'&&(has('agent')||has('gerant'))?'bnew':S.view==='services'&&(has('agent')||has('gerant'))?(S.sv==='visa'?'vnew':S.sv==='loc'&&S.agence.modLoc!==false?'lnew':'snew'):S.view==='prospects'&&(S.pf||'relance')!=='obj'?((S.pf==='visites')?'visnew':'pnew'):S.view==='argent'&&(S.ag||'caisse')==='dep'?'dnew':S.view==='factures'&&(has('agent')||has('gerant'))?'fnew':S.view==='locataires'&&(has('agent')||has('gerant'))?'lnew':'');
  fab.hidden=!fa;fab.dataset.act=fa;fab.setAttribute('aria-label',fa==='bnew'?'Nouveau billet':fa==='pnew'?'Nouveau prospect':fa==='visnew'?'Nouvelle visite':fa==='vnew'?'Nouveau dossier visa':fa==='fnew'?'Nouvelle facture':fa==='dnew'?'Nouvelle dépense':fa==='lnew'?'Nouveau locataire':'Nouveau service');
  $('#hd-logo').innerHTML=lgHTML();
@@ -634,7 +641,7 @@ function render(){if(!S)return;if(ensureTasks(S,today()))save();const bf=bureauF
  try{render0()}finally{for(const k in keep)S[k]=keep[k]}}
 function render0(){if(!S)return;pendingRender=false;$('.who').hidden=false;applyFx();
  const ab=aboOf(S.abo);if(!S.isSuper&&(ab.k==='expire'||ab.k==='bloque')){$('#nav').hidden=true;$('#fab').hidden=true;$('#ag-name').textContent=S.agence.nom;$('#who-n').textContent=me()?.nom||'';$('#who-av').textContent=ini(me()?.nom);$('#main').innerHTML=lockHTML(ab);lastV='';return}
- $('#nav').hidden=false;renderTop();const m=$('#main');m.innerHTML=({prospects:vProspects,argent:vArgent,clients:vClients,admin:vAdmin,locataires:vLoc,jour:vJour,billets:vBillets,services:vServices,factures:vFactures,partenaires:vPart,taches:vTaches,rapports:vRapports,reglages:vReglages})[S.view]();
+ $('#nav').hidden=false;renderTop();const m=$('#main');m.innerHTML=({prospects:vProspects,argent:vArgent,clients:vClients,admin:vAdmin,locataires:vLoc,jour:vJour,billets:vBillets,services:vServices,factures:vFactures,partenaires:vPart,taches:vTaches,rapports:vRapports,reglages:vReglages,equipe:vEquipe})[S.view]();
  if(!['admin','reglages'].includes(S.view))m.innerHTML=m.innerHTML.replace(/(<h2 class="lt">[\s\S]*?<\/h2>)/,'$1'+dayBar());if(S.view!==lastV){m.style.animation='none';void m.offsetWidth;m.style.animation='';lastV=S.view;
  m.classList.remove('anim');void m.offsetWidth;m.classList.add('anim');
  let i=0;m.querySelectorAll('.cover,.card,.kpis>div,.bil,.empty').forEach(e=>{if(i<14)e.style.setProperty('--i',i++)});
@@ -658,8 +665,8 @@ function onbHTML(){
 }
 function vJour(){
  const past=D()!==today();
- let h=(past?'':coverHTML()+aboBanner()+onbHTML())+`<h2 class="lt">${past?'Journée passée':"Aujourd'hui"}</h2>`;
- if(!past)h+=workerBlock();
+ let h=(past?'':coverHTML()+aboBanner()+onbHTML()+inboxHTML())+`<h2 class="lt">${past?'Journée passée':"Aujourd'hui"}</h2>`;
+ if(!past)h+=workerBlock()+myObjHTML();
  if(sup())h+=supBlock();
  else if(past){const r=rapport(S.me,D());h+=`<section class="card"><h3>Ma journée</h3><pre class="rep">${esc(r.txt)}</pre></section>`}
  return h;
@@ -901,6 +908,73 @@ function openFacture(){
  e=>{if(e?.target?.id?.startsWith('l-lib')){const i=e.target.id.slice(5),t=S.typesServices.find(t=>t.nom===e.target.value);if(t){dform.querySelector('#l-p'+i).value=t.prix??''}}
   dform.querySelectorAll('.chq').forEach(x=>x.hidden=val('v-mode')!=='Chèque');const t=lines().reduce((a,l)=>a+l.qte*l.pu,0);dform.querySelector('#v-sum').textContent=`Total ${money(t)} (${cdf(t)}) au taux du jour`});
 }
+
+/* ---------- ÉQUIPE : MESSAGES, RÉUNIONS, ALERTES, OBJECTIFS ---------- */
+const MSGT={reunion:'Réunion',alerte:'Alerte',message:'Message'};
+const msgFor=(m,pid)=>m.de===pid||m.pour==='all'||(Array.isArray(m.pour)&&m.pour.includes(pid));
+const msgs=()=>(S.messages||[]).filter(m=>m.type!=='lu');
+const lusOf=id=>(S.messages||[]).filter(x=>x.type==='lu'&&x.ref===id);
+const isLu=(m,pid)=>m.de===pid||lusOf(m.id).some(x=>x.pid===pid);
+const destOf=m=>m.pour==='all'?S.membres.filter(x=>x.actif!==false&&x.id!==m.de):S.membres.filter(x=>(m.pour||[]).includes(x.id));
+const unread=()=>S?msgs().filter(m=>m.de!==S.me&&msgFor(m,S.me)&&!isLu(m,S.me)):[];
+const pourTxt=m=>m.pour==='all'?"toute l'équipe":destOf(m).map(x=>x.nom).join(', ')||'—';
+function msgText(m){const A=S.agence.nom;let t=m.type==='reunion'?`*RÉUNION — ${m.titre||A}*\n${m.quand?dLong(m.quand.slice(0,10))+' à '+m.quand.slice(11,16):''}${m.lieu?' · '+m.lieu:''}\n`:m.type==='alerte'?`*ALERTE — ${m.titre||''}*\n`:m.titre?`*${m.titre}*\n`:'';
+ return t+(m.txt||'')+`\n— ${nameOf(m.de)}, ${A}`}
+function msgCard(m,full){const mine=m.de===S.me,lu=isLu(m,S.me),ls=lusOf(m.id),dest=destOf(m),canSee=mine||isAdm();
+ const rep=m.type==='reunion'?ls.find(x=>x.pid===S.me)?.rep:'';
+ return`<article class="bil msg ${m.type} ${!lu?'unread':''}"><div class="row sp wrap"><b>${m.type!=='message'?`<span class="chip ${m.type==='alerte'?'bad':'warn'}">${MSGT[m.type]}</span> `:''}${esc(m.titre||(m.type==='message'?'Message':''))}</b><span class="small muted">${esc(dShort(m.date))} à ${esc(m.heure)}</span></div>
+ <div class="small muted">De <b>${esc(nameOf(m.de))}</b> à ${esc(pourTxt(m))}</div>
+ ${m.type==='reunion'&&m.quand?`<p style="margin:8px 0 0"><b>${esc(dLong(m.quand.slice(0,10)))} à ${esc(m.quand.slice(11,16))}</b>${m.lieu?' · '+esc(m.lieu):''}</p>`:''}
+ ${m.txt?`<p style="margin:8px 0 0;white-space:pre-wrap">${esc(m.txt)}</p>`:''}
+ ${canSee&&full?`<div class="rcp">${dest.map(x=>{const l=ls.find(y=>y.pid===x.id);return`<span class="chip ${l?(l.rep==='non'?'bad':'ok'):''}">${esc(x.nom)} · ${l?(l.rep==='oui'?'sera là':l.rep==='non'?'ne peut pas':'vu à '+esc(l.heure)):'pas encore vu'}</span>`}).join('')}</div>`:canSee?`<div class="small muted" style="margin-top:6px">Vu par ${ls.length}/${dest.length}</div>`:''}
+ <div class="acts">${!lu?(m.type==='reunion'?`<button class="pri" data-act="mlu" data-id="${esc(m.id)}" data-r="oui">Je serai là</button><button data-act="mlu" data-id="${esc(m.id)}" data-r="non">Je ne peux pas</button>`:`<button class="pri" data-act="mlu" data-id="${esc(m.id)}">J'ai vu</button>`):rep?`<span class="chip ${rep==='oui'?'ok':'bad'}">${rep==='oui'?'Vous serez là':'Vous ne pouvez pas venir'}</span>`:''}
+ ${!mine?`<button class="ghost" data-act="mnew" data-f="message" data-to="${esc(m.de)}">Répondre</button>`:''}${canSee?`<button class="ghost" data-act="mwa" data-id="${esc(m.id)}">${ico('wa')}WhatsApp</button>`:''}</div></article>`}
+function inboxHTML(){const u=unread();if(!u.length)return'';const al=u.some(m=>m.type==='alerte');
+ return`<section class="card" style="${al?'border:2px solid var(--bad);':''}margin-bottom:14px"><div class="row sp wrap"><h3>${u.length} nouveau${u.length>1?'x':''} message${u.length>1?'s':''}</h3><button class="ghost" data-view="equipe">Tous les messages</button></div><div class="grid" style="margin-top:8px">${u.slice(0,4).map(m=>msgCard(m,false)).join('')}</div></section>`}
+function openMsg(type,to){const adm=isAdm(),people=S.membres.filter(m=>m.actif!==false&&m.id!==S.me);
+ const dft=to?[to]:adm?'all':people.filter(m=>m.roles.some(r=>r==='gerant'||r==='proprietaire')).map(m=>m.id);
+ const body=`${adm&&!to?`<div class="seg" role="group" aria-label="Type" style="margin-bottom:6px">${Object.entries(MSGT).map(([k,t])=>`<button type="button" class="${k===type?'pri':''}" data-mt="${k}">${t}</button>`).join('')}</div>`:''}
+ <label>Pour</label><label class="ck"><input type="checkbox" id="mt-all" ${dft==='all'?'checked':''}> Toute l'équipe</label><div id="mt-list" class="rcp">${people.map(m=>`<label class="ck" style="margin:0;border:0;padding:4px 8px"><input type="checkbox" data-pp="${esc(m.id)}" ${dft==='all'||dft.includes(m.id)?'checked':''}> ${esc(m.nom)}</label>`).join('')}</div>
+ <div id="mt-t"><label for="mt-ti">Titre</label><input id="mt-ti" placeholder="Ex. Réunion du lundi, Caisse à vérifier"></div>
+ <div id="mt-r" class="f2"><div><label for="mt-d">Date</label><input id="mt-d" type="date" value="${today()}"></div><div><label for="mt-h">Heure</label><input id="mt-h" type="time" value="16:00"></div><div style="grid-column:1/-1"><label for="mt-l">Lieu</label><input id="mt-l" value="Au bureau"></div></div>
+ <label for="mt-x">Message</label><textarea id="mt-x" rows="4" placeholder="Votre message (pour une réunion : l'ordre du jour)"></textarea><input type="hidden" id="mt-type" value="${type}"><p class="small muted">Chacun le reçoit dans l'application avec une notification et confirme qu'il l'a vu. Vous pourrez aussi l'envoyer sur WhatsApp.</p>`;
+ openDlg(to?'Répondre à '+nameOf(to):'Nouveau message',body,'Envoyer',()=>{const ty=val('mt-type'),all=dform.querySelector('#mt-all').checked,pp=[...dform.querySelectorAll('[data-pp]:checked')].map(x=>x.dataset.pp);
+  if(!all&&!pp.length){toast('Choisissez au moins une personne');return false}const txt=val('mt-x').trim(),ti=val('mt-ti').trim();if(!txt&&!ti){toast('Écrivez le message');return false}
+  const m={id:uid(),type:ty,titre:ty==='message'?ti:ti||(ty==='reunion'?'Réunion':'Alerte'),txt,pour:all?'all':pp,de:S.me,date:today(),heure:hm()};if(ty==='reunion'){m.quand=(val('mt-d')||today())+'T'+(val('mt-h')||'16:00');m.lieu=val('mt-l').trim()}
+  S.messages.push(m);log(`${MSGT[ty]} envoyé${ty==='message'?'':'e'} à ${pourTxt(m)}${m.titre?' : '+m.titre:''}`);S.eqf='msg';if(ty!=='message')setTimeout(()=>waDlg(m),60)},
+  e=>{const ty=val('mt-type');dform.querySelector('#mt-t').hidden=ty==='message'&&!adm;dform.querySelector('#mt-r').hidden=ty!=='reunion';if(e?.target?.id==='mt-all'){dform.querySelectorAll('[data-pp]').forEach(x=>x.checked=e.target.checked)}else if(e?.target?.dataset?.pp){dform.querySelector('#mt-all').checked=[...dform.querySelectorAll('[data-pp]')].every(x=>x.checked)}});
+ dform.querySelectorAll('[data-mt]').forEach(b=>b.addEventListener('click',()=>{dform.querySelector('#mt-type').value=b.dataset.mt;dform.querySelectorAll('[data-mt]').forEach(x=>x.classList.toggle('pri',x===b));onInput()}));
+}
+function waDlg(m){if(!m)return;const t=msgText(m),d=destOf(m).filter(x=>x.tel);
+ openDlg('Envoyer sur WhatsApp',`<p class="small muted" style="margin-top:0">Le message est déjà arrivé dans l'application. Pour l'envoyer aussi sur WhatsApp : à chaque personne, ou copiez-le dans le groupe WhatsApp de l'équipe.</p><pre class="rep">${esc(t)}</pre><button type="button" data-act="copy" data-t="${esc(t)}" style="margin:8px 0">Copier pour le groupe</button><ul class="list">${d.map(x=>`<li class="row sp wrap"><span>${esc(x.nom)}</span><a class="btn" href="${esc(wa(x.tel,t))}" target="_blank" rel="noopener">${ico('wa')}Envoyer</a></li>`).join('')}</ul>`,null)}
+const OBJK=[['billets','Billets vendus'],['marge','Gain apporté ($)'],['prospects','Prospects contactés'],['visites','Entreprises visitées'],['devis','Devis envoyés'],['visas','Dossiers visa']];
+const objOf=(pid,w0)=>(S.objectifs||[]).find(o=>o.pid===pid&&o.debut===w0);
+const objStats=(w,pid)=>weekStats(w,pid);
+const prevWeek=w=>{const x=parseD(w[0]);x.setDate(x.getDate()-7);return weekOf(ymd(x))};
+function objBars(o,st){return OBJK.filter(([k])=>num(o.items[k])>0).map(([k,t])=>{const v=st[k]||0,g=num(o.items[k]),pc=Math.min(100,Math.round(v/g*100));return`<div style="margin:10px 0"><div class="row sp small"><span>${t}</span><b>${k==='marge'?money(v):v} / ${k==='marge'?money(g):g} · ${pc} %</b></div><div class="bar"><i class="${pc>=100?'ok':''}" style="width:${pc}%"></i></div></div>`}).join('')}
+function objPct(o,st){const l=OBJK.filter(([k])=>num(o.items[k])>0);return l.length?Math.round(l.reduce((a,[k])=>a+Math.min(1,(st[k]||0)/num(o.items[k])),0)/l.length*100):0}
+function objText(pid,w){const o=objOf(pid,w[0]);if(!o)return'';const st=objStats(w,pid),m=S.membres.find(x=>x.id===pid);
+ return`Objectifs de la semaine du ${dShort(w[0])} au ${dShort(w[1])} — ${m?.nom||''}\n`+OBJK.filter(([k])=>num(o.items[k])>0).map(([k,t])=>{const v=st[k]||0,g=num(o.items[k]);return`${v>=g?'[atteint]':'•'} ${t} : ${k==='marge'?money(v):v} / ${k==='marge'?money(g):g}`}).join('\n')+`\nAvancement : ${objPct(o,st)} %${o.note?'\n'+o.note:''}\n— ${S.agence.nom}`}
+function myObjHTML(){const w=weekOf(today()),o=objOf(S.me,w[0]);if(!o)return'';const st=objStats(w,S.me),p=objPct(o,st),t=objText(S.me,w);
+ return`<section class="card" style="margin-top:16px"><div class="row sp wrap"><h3>Mes objectifs de la semaine</h3><span class="chip ${p>=100?'ok':p>=50?'warn':''}">${p} %</span></div>${o.note?`<p class="small" style="margin:0">${esc(o.note)}</p>`:''}${objBars(o,st)}<div class="acts">${sendRepBtn(t)}</div></section>`}
+function openObj(pid){const w=weekOf(D()),one=pid&&pid!=='all',o=one?objOf(pid,w[0]):null,prev=one?objOf(pid,prevWeek(w)[0]):null,b=o||prev||{items:{}};
+ openDlg(`Objectifs du ${dShort(w[0])} au ${dShort(w[1])}`,`<label for="ob-p">Pour</label><select id="ob-p"><option value="all" ${!one?'selected':''}>Toute l'équipe (même objectif pour chacun)</option>${staff().map(m=>`<option value="${esc(m.id)}" ${m.id===pid?'selected':''}>${esc(m.nom)}</option>`).join('')}</select>
+ <div class="f2">${OBJK.map(([k,t])=>`<div><label for="oi-${k}">${t}</label><input id="oi-${k}" type="number" min="0" inputmode="decimal" value="${esc(b.items[k]??'')}" placeholder="vide = pas suivi"></div>`).join('')}</div>
+ <label for="oi-note">Message pour la personne</label><input id="oi-note" value="${esc(b.note||'')}" placeholder="Ex. Prime de 20 $ si tout est atteint">${prev&&!o?'<p class="small muted">Pré-rempli avec la semaine passée.</p>':''}`,'Enregistrer',()=>{const items={};OBJK.forEach(([k])=>{const v=num(val('oi-'+k));if(v>0)items[k]=v});if(!Object.keys(items).length){toast('Mettez au moins un objectif');return false}const p=val('ob-p'),note=val('oi-note').trim();
+  const L=p==='all'?staff().map(m=>m.id):[p];for(const id of L){const x=objOf(id,w[0]);if(x){x.items=items;x.note=note;x.par=S.me}else S.objectifs.push({id:'o'+w[0].replace(/-/g,'')+String(id).replace(/-/g,'').slice(0,12),pid:id,debut:w[0],items,note,par:S.me})}
+  log(`Objectifs de la semaine fixés pour ${p==='all'?"toute l'équipe":nameOf(p)}`)})}
+function vEquipe(){const f=S.eqf||'msg',adm=isAdm();
+ let h=`<h2 class="lt">Équipe</h2><div class="tools"><div class="seg" role="group" aria-label="Équipe">${[['msg','Messages'],['obj',adm?'Objectifs':'Mes objectifs']].map(([k,t])=>`<button class="${f===k?'pri':''}" data-act="eqf" data-f="${k}" aria-pressed="${f===k}">${t}</button>`).join('')}</div></div>`;
+ if(f==='msg'){const L=msgs().filter(m=>adm||msgFor(m,S.me)).sort((a,b)=>String(b.date+b.heure).localeCompare(String(a.date+a.heure)));
+  h+=`<div class="acts" style="margin-bottom:12px">${adm?`<button class="pri" data-act="mnew" data-f="reunion">Réunion</button><button data-act="mnew" data-f="alerte" style="color:var(--bad)">Alerte</button>`:''}<button ${adm?'':'class="pri"'} data-act="mnew" data-f="message">Message</button></div>
+  <div class="grid">${L.slice(0,60).map(m=>msgCard(m,true)).join('')||'<div class="empty">Aucun message pour le moment.</div>'}</div>`}
+ else{const w=weekOf(D());h+=`<p class="muted" style="margin-top:-6px">Semaine du ${esc(dShort(w[0]))} au ${esc(dShort(w[1]))} · tout se calcule seul à partir du travail saisi</p>`;
+  if(adm){const P=staff(),team=P.map(m=>objText(m.id,w)).filter(Boolean).join('\n\n');
+   h+=`<div class="acts" style="margin-bottom:12px"><button class="pri" data-act="objset" data-id="all">Fixer pour toute l'équipe</button>${team?`<button data-act="copy" data-t="${esc(team)}">Copier le point de l'équipe</button>`:''}</div><div class="grid">${P.map(m=>{const o=objOf(m.id,w[0]),st=objStats(w,m.id),p=o?objPct(o,st):0,t=o?objText(m.id,w):'';
+    return`<section class="card"><div class="row sp wrap"><h3>${esc(m.nom)}</h3>${o?`<span class="chip ${p>=100?'ok':p>=50?'warn':''}">${p} %</span>`:'<span class="chip">Pas d\'objectif</span>'}</div>${o?objBars(o,st):`<p class="small muted">Cette semaine : ${st.billets} billet(s), ${money(st.marge)} de gain, ${st.prospects} prospect(s).</p>`}
+    <div class="acts"><button ${o?'class="ghost"':'class="pri"'} data-act="objset" data-id="${esc(m.id)}">${o?'Modifier':'Fixer ses objectifs'}</button>${o&&m.tel?`<a class="btn" href="${esc(wa(m.tel,t))}" target="_blank" rel="noopener">${ico('wa')}Envoyer son point</a>`:''}</div></section>`}).join('')}</div>`}
+  else{const o=objOf(S.me,w[0]);h+=o?`<section class="card">${o.note?`<p class="small" style="margin-top:0">${esc(o.note)}</p>`:''}${objBars(o,objStats(w,S.me))}<div class="acts">${sendRepBtn(objText(S.me,w))}</div></section>`:'<div class="empty">Pas encore d\'objectifs pour cette semaine. Le gérant ou le propriétaire les fixe.</div>'}}
+ return h}
 
 /* ---------- CONTRÔLE ---------- */
 function applyDemande(q){const b=S.billets.find(x=>'b:'+x.id===q.ref);if(!b)return;
@@ -1343,6 +1417,7 @@ function rapport(pid,d){
  if(sv.length)L.push(`Services : ${sv.length} (${sv.map(s=>typeNom(s.typeId)).join(', ')})`);
  if(rp.length)L.push(`Voyageurs rappelés : ${rp.length}`);
  if(ap.length)L.push(`Clients apportés et vendus : ${ap.length} · commission due ${money(ap.reduce((a,b)=>a+appCom(b),0))}`);
+ {const w=weekOf(d),o=objOf(pid,w[0]);if(o){const st=objStats(w,pid);L.push('Objectifs de la semaine : '+OBJK.filter(([k])=>num(o.items[k])>0).map(([k,t])=>`${t.toLowerCase()} ${k==='marge'?money(st[k]):st[k]}/${k==='marge'?money(o.items[k]):o.items[k]}`).join(' · '))}}
  if(cl)L.push(`Ce que j'ai fait : ${cl.fait}`,`Difficultés : ${cl.diff||'—'}`,`Demain : ${cl.demain||'—'}`,`(rapport envoyé à ${cl.heure})`);
  else L.push('Rapport de fin de journée : pas encore envoyé');
  return{txt:L.join('\n'),cl};
@@ -1427,7 +1502,7 @@ function vReglages(){
  ${g('Équipe',[['equipe','Équipe',pl(S.membres.filter(m=>m.actif!==false).length,'personne active','personnes actives'),'clients'],['taches','Tâches du jour','Par rôle','taches']])}
  ${g('Application',[['notif','Notifications et sécurité',(ns==='granted'?'Notifications activées':'Notifications pas activées')+(hasPin()?' · code PIN':''),'bell'],['modules','Modules','Sous-location, factures automatiques','reglages'],['look','Apparence','Effets visuels','reglages'],['backup','Sauvegarde','Fichier Excel','factures']])}
  ${g('Compte',[['abo','Abonnement',aboOf(S.abo).txt,'argent'],['compte','Mon compte',me()?.nom||'','clients']].filter(r=>r[0]!=='abo'||!S.isSuper))}
- </div><p class="small muted" style="text-align:center;margin-top:18px">Version 2.4 — 18 décembre 2026</p>`;
+ </div><p class="small muted" style="text-align:center;margin-top:18px">Version 2.5 — 18 décembre 2026</p>`;
 }
 function svcCfgHTML(){const L=S.typesServices.filter(t=>!t.off);return`<section class="card"><div class="row sp wrap"><h3>Nos services</h3><button class="pri" data-act="tsnew">+ Nouveau service</button></div><ul class="list">${L.map(t=>`<li class="row sp wrap"><div><b>${esc(t.nom)}</b><div class="small muted">${t.mm?'Mobile Money : dépôts et retraits':`Prix client ${t.prix!=null?money(t.prix):'—'} · coût ${t.cout!=null?money(t.cout):'—'}`}</div></div><div class="row"><button class="ghost" style="min-height:38px" data-act="tsedit" data-id="${esc(t.id)}">Modifier</button></div></li>`).join('')}</ul></section>`}
 function partCfgHTML(){const P=S.partenaires.filter(p=>!p.off),Y=S.systemes.filter(p=>!p.off);
@@ -1508,7 +1583,7 @@ document.addEventListener('click',e=>{
    if(m.id===S.me&&!roles.includes('gerant')&&!roles.includes('proprietaire')){msg.textContent='Gardez le rôle gérant ou propriétaire pour votre propre compte.';return false}
    msg.textContent='Enregistrement…';const upd={roles};if(BUR().length)upd.bureau=val('r-bur')||null;sb.from('membres').update(upd).eq('id',id).then(({error})=>{if(error){msg.textContent='Impossible : '+error.message;return}dlg.close();log(`Rôles de ${m.nom} : ${roles.map(r=>ROLES[r]).join(' + ')}`);save();reloadMembres();toast('Rôles mis à jour')});return false});return}
   case'mact':{const m=S.membres.find(x=>x.id===id),act=m.actif===false;callFn({action:'set_active',membre_id:id,actif:act}).then(()=>{toast(act?'Compte réactivé':'Compte désactivé');log(`${act?'Compte réactivé':'Compte désactivé'} : ${m.nom}`);save();reloadMembres()}).catch(e=>toast(e.message));return}
-  case'more':{const v=navFor().slice(4);openDlg('Plus',`<div class="menu">${v.map(k=>`<button type="button" data-view="${k}"><span class="ic">${ico(k)}</span><b>${VIEWS[k]}</b></button>`).join('')}</div>`,null);return}
+  case'more':{const v=navFor().slice(4),nu=unread().length;openDlg('Plus',`<div class="menu">${v.map(k=>`<button type="button" data-view="${k}"><span class="ic">${ico(k)}</span><b>${VIEWS[k]}</b>${k==='equipe'&&nu?`<i class="nbadge" style="position:static;margin-left:auto">${nu}</i>`:''}</button>`).join('')}</div>`,null);return}
   case'fx':S.fx=a.dataset.f;break;
   case'arrive':{presence('arrivee');const l=mins(hm())-mins(S.agence.ouverture);log('Arrivée au bureau'+(l>10?` (${l} min de retard)`:''));break}
   case'pars':presence('depart');log('Départ du bureau');break;
@@ -1535,6 +1610,11 @@ document.addEventListener('click',e=>{
   case'ccopy':copy(clientsAll().filter(c=>c.tel).map(c=>`${c.nom} : ${c.tel}`).join('\n'));return;
   case'ag':S.ag=a.dataset.f;break;
   case'rf':S.rf=a.dataset.f;break;
+  case'eqf':S.eqf=a.dataset.f;break;
+  case'mnew':openMsg(a.dataset.f||'message',a.dataset.to||'');return;
+  case'mwa':waDlg(msgs().find(m=>m.id===id));return;
+  case'mlu':{const m=msgs().find(x=>x.id===id);const r=a.dataset.r||'';S.messages.push({id:'lu'+String(id).slice(0,14)+String(S.me).replace(/-/g,'').slice(0,12),type:'lu',ref:id,pid:S.me,date:today(),heure:hm(),rep:r});if(r)log(`${r==='oui'?'Sera':'Ne sera pas'} à la réunion : ${m.titre||''}`);break}
+  case'objset':openObj(id);return;
   case'rs':S.rs=a.dataset.f;if(a.dataset.go)S.view='reglages';save();render();scrollTo(0,0);return;
   case'tsnew':case'tsedit':{const t0=act==='tsedit'?S.typesServices.find(x=>x.id===id):null;openDlg(t0?'Modifier le service':'Nouveau service',`<label for="ts-n">Nom du service</label><input id="ts-n" required value="${esc(t0?.nom||'')}" placeholder="Ex. Visa Canada, Impression, Assurance">${t0?.mm?'':`<div class="f2"><div><label for="ts-p">Prix client ($)</label><input id="ts-p" type="number" min="0" step="0.01" value="${esc(t0?.prix??'')}"></div><div><label for="ts-c">Coût réel ($)</label><input id="ts-c" type="number" min="0" step="0.01" value="${esc(t0?.cout??'')}"></div></div>`}${t0?`<button type="button" class="ghost bad-t" style="margin-top:14px" data-act="tsoff" data-id="${esc(t0.id)}">Retirer ce service</button><p class="small muted">Les ventes déjà faites restent dans l'historique.</p>`:''}`,'Enregistrer',()=>{const n=val('ts-n').trim();if(!n){toast('Écrivez le nom');return false}const o=t0||{id:uid()};o.nom=n;if(!o.mm){const p=val('ts-p'),c=val('ts-c');o.prix=p===''?null:num(p);o.cout=c===''?null:num(c);if(!t0)o.mm=/mobile\s*money/i.test(n)}if(!t0)S.typesServices.push(o);log(`Service ${t0?'modifié':'ajouté'} : ${n}`)});return}
   case'tsoff':{const t=S.typesServices.find(x=>x.id===id);if(!confirm(`Retirer « ${t.nom} » de la liste des services ?`))return;t.off=true;dlg.close();log('Service retiré : '+t.nom);break}
