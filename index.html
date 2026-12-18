@@ -922,7 +922,7 @@ function vRapports(){
 /* ---------- RÉGLAGES ---------- */
 function vReglages(){
  const A=S.agence;
- return`<h2 class="lt">Réglages</h2><div class="grid">
+ return`<h2 class="lt">Réglages</h2>${S.isSuper?`<section class="card pink" style="margin-bottom:16px"><div class="row sp wrap"><div><h3 style="margin:0">Espace BASILUA TECH</h3><div class="small">Toutes les agences, abonnements, paiements et relances.</div></div><button class="pri" data-view="admin">${ico('admin')} Gérer les agences et abonnements</button></div></section>`:''}<div class="grid">
  <section class="card"><h3>Logo et photo de couverture</h3><p class="small muted" style="margin-top:0">Ils apparaissent sur l'accueil, en haut de l'application et sur les factures.</p>
  <div class="upl"><div class="pv">${A.logo?`<img src="${esc(A.logo)}" alt="Logo">`:'Logo'}</div><label class="btnf" for="up-logo">Choisir le logo<input type="file" id="up-logo" accept="image/*"></label>${A.logo?'<button class="ghost" data-act="rmlogo">Retirer</button>':''}</div>
  <div class="upl"><div class="pv wide">${A.cover?`<img src="${esc(A.cover)}" alt="Couverture">`:'Couverture'}</div><label class="btnf" for="up-cover">Choisir la couverture<input type="file" id="up-cover" accept="image/*"></label>${A.cover?'<button class="ghost" data-act="rmcover">Retirer</button>':''}</div></section>
@@ -942,7 +942,7 @@ function vReglages(){
  <p class="small muted">Services actuels : ${esc(S.typesServices.map(t=>t.nom).join(', '))}</p></section>
  <section class="card"><h3>Effets visuels (verre)</h3><p class="small muted" style="margin-top:0">En automatique, les effets sont coupés sur les téléphones faibles pour garder l'application rapide.</p><div class="seg" role="group" aria-label="Effets visuels">${[['auto','Automatique'],['on','Activés'],['off','Désactivés']].map(([k,n])=>`<button class="${(S.fx||'auto')===k?'pri':''}" data-act="fx" data-f="${k}" aria-pressed="${(S.fx||'auto')===k}">${n}</button>`).join('')}</div></section>
  ${S.isSuper?'':(()=>{const a=aboOf(S.abo);return`<section class="card"><div class="row sp wrap"><h3>Abonnement</h3><span class="chip ${a.k==='actif'?'ok':a.k==='essai'?'warn':'bad'}">${a.txt}</span></div><p class="small" style="margin-top:0">${a.k==='essai'?`Essai gratuit jusqu'au ${esc(dFull(a.fin))}.`:a.k==='actif'?`Payé jusqu'au ${esc(dFull(a.fin))}.`:'Expiré.'} ${PRIX()} $ par mois pour toute l'agence.</p><button class="pri" data-act="payer">${a.k==='actif'?'Renouveler':"Activer l'abonnement"}</button></section>`})()}
- <section class="card pink"><h3>Compte</h3><p class="small">Connecté : <b>${esc(me()?.nom||'')}</b> (${esc(me()?.tel||'')}). Les données sont enregistrées en ligne et partagées avec toute l'équipe en direct.</p><button data-act="logout">Se déconnecter</button></section></div>`;
+ <section class="card pink"><h3>Compte</h3><p class="small">Connecté : <b>${esc(me()?.nom||'')}</b> (${esc(me()?.tel||'')}). Les données sont enregistrées en ligne et partagées avec toute l'équipe en direct.</p><p class="small muted">Version 1.3 — 18 décembre 2026</p><button data-act="logout">Se déconnecter</button></section></div>`;
 }
 function openMembre(){
  let cc='243';try{cc=localStorage.getItem('agence_ms_cc')||'243'}catch(e){}
