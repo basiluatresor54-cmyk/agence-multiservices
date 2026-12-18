@@ -954,7 +954,7 @@ function creances(){const L=[];
  (S.locataires||[]).map(l=>({l,st:locState(l)})).filter(x=>x.st.k==='retard').forEach(({l,st})=>L.push({nom:l.nom,tel:l.tel,mt:st.reste,dv:l.devise||'$',quoi:`Loyer (${st.retard} j de retard)`,date:ymd(st.next)}));
  return L.sort((a,b)=>String(a.date).localeCompare(String(b.date)));}
 function vArgent(){
- const sub=S.ag||'caisse',adm=isAdm(),tabs=[['caisse','Caisse du jour'],['dep','Dépenses']].concat(adm?[['benef','Bénéfice'],['cre','Créances']]:[]);
+ const sub=S.ag||'caisse',adm=isAdm(),tabs=[['caisse','Caisse du jour'],['dep','Dépenses']].concat(adm?[['benef','Bénéfice'],['cre','Créances'],['paie','Paie']]:[]);
  const seg=`<div class="tools"><div class="seg" role="group" aria-label="Argent">${tabs.map(([k,t])=>`<button class="${sub===k?'pri':''}" data-act="ag" data-f="${k}" aria-pressed="${sub===k}">${t}</button>`).join('')}</div></div>`;
  let h=`<h2 class="lt">Argent</h2>`+seg;const d=D();
  if(sub==='caisse'){
@@ -990,8 +990,52 @@ function vArgent(){
   h+=`<div class="kpis"><div><b>${money(tU)}</b><span>argent que les clients doivent à l'agence</span></div><div><b>${L.length}</b><span>dettes en cours</span></div></div>
   <section class="card"><ul class="list">${L.map(x=>`<li class="row sp wrap"><div><b>${esc(x.nom)}</b><div class="small muted">${esc(x.quoi)} · depuis le ${esc(dShort(x.date))}</div></div><div class="row wrap"><b class="bad-t">${money(x.mt,x.dv)}</b>${x.tel?`<a class="btn" style="min-height:38px" href="${esc(wa(x.tel,`Bonjour ${x.nom}, ${S.agence.nom} vous rappelle qu'il reste ${money(x.mt,x.dv)} à payer (${x.quoi}). Merci de régulariser dès que possible.`))}" target="_blank" rel="noopener">${ico('wa')}Relancer</a>`:''}</div></li>`).join('')||'<li class="muted">Aucun client ne doit d\'argent.</li>'}</ul></section>`;
  }
+ if(sub==='paie'&&adm)h+=paieHTML(d.slice(0,7));
  return h;
 }
+/* ---------- PAIE ---------- */
+function ouvrables(mo){const[y,m]=mo.split('-').map(Number),last=mo===today().slice(0,7)?Number(today().slice(8)):dim(y,m-1);let n=0;for(let j=1;j<=last;j++)if(new Date(y,m-1,j).getDay()!==0)n++;return n}
+function paieCalc(m,mo){
+ const inM=d=>String(d||'').slice(0,7)===mo,pr=S.presence.filter(p=>p.pid===m.id&&inM(p.date)),arr=pr.filter(p=>p.type==='arrivee');
+ const jours=new Set(arr.map(p=>p.date)).size,retards=arr.filter(p=>mins(p.heure)-mins(S.agence.ouverture)>10).length;
+ const rap=S.clotures.filter(c=>c.pid===m.id&&inM(c.date)).length,tk=S.taches.filter(t=>t.pid===m.id&&inM(t.date)),tf=tk.filter(t=>t.statut==='fait').length;
+ const em=S.billets.filter(b=>b.statut==='emis'&&inM(b.dateEmis||b.date)),mine=em.filter(b=>b.agentId===m.id);
+ const comApp=em.filter(b=>b.apporteurId===m.id).reduce((a,b)=>a+appCom(b),0);
+ const comVente=/ommission/.test(m.remun||'')&&m.roles.includes('agent')&&m.pct?mine.reduce((a,b)=>a+gain(b),0)*num(m.pct)/100:0;
+ const rec=(S.paies||[]).find(x=>x.id==='p-'+mo+'-'+m.id)||{};
+ const sal=rec.salaire!=null?num(rec.salaire):num(m.salaire),com=Math.round((comApp+comVente)*100)/100;
+ const net=sal+com+num(rec.prime)-num(rec.avance)-num(rec.retenue);
+ return{jours,ouvr:ouvrables(mo),retards,rap,tk:tk.length,tf,ventes:mine.length,gainV:mine.reduce((a,b)=>a+gain(b),0),comApp,comVente,com,sal,rec,net};}
+function paieHTML(mo){
+ const L=S.membres.filter(m=>m.actif!==false&&!(m.roles.length===1&&m.roles[0]==='proprietaire')).map(m=>({m,p:paieCalc(m,mo)}));
+ const tot=L.reduce((a,x)=>a+x.p.net,0),paid=L.filter(x=>x.p.rec.statut==='paye').reduce((a,x)=>a+x.p.net,0);
+ const chip=st=>st==='paye'?['ok','Payé']:st==='valide'?['warn','Validé']:['','À valider'];
+ return`<div class="kpis"><div><b>${money(tot)}</b><span>paie totale de ${esc(parseD(mo+'-01').toLocaleDateString('fr-FR',{month:'long',year:'numeric'}))}</span></div><div><b>${money(paid)}</b><span>déjà payé</span></div><div><b>${money(tot-paid)}</b><span>reste à payer</span></div><div><b>${L.length}</b><span>personnes</span></div></div>
+ <p class="small muted" style="margin-top:-4px">Salaire + commissions (apporteur, ventes) + primes − avances − retenues. La présence, les rapports et les tâches du mois sont comptés tout seuls.</p>
+ <div class="grid">${L.map(({m,p})=>{const[c,t]=chip(p.rec.statut);return`<article class="bil"><div class="row sp wrap"><b>${esc(m.nom)}</b><span class="chip ${c}">${t}</span></div><div class="small muted">${esc(m.roles.map(r=>ROLES[r]||r).join(' + '))} · ${esc(m.remun||'')}${m.bureau?' · '+esc(burNom(m.bureau)):''}</div>
+ <div class="nums"><span>Présence <b>${p.jours}/${p.ouvr}</b> j</span>${p.retards?`<span class="warn-t">${p.retards} retard${p.retards>1?'s':''}</span>`:''}<span>Rapports <b>${p.rap}</b></span><span>Tâches <b>${p.tf}/${p.tk}</b></span>${p.ventes?`<span>Billets <b>${p.ventes}</b></span>`:''}</div>
+ <div class="nums"><span>Salaire <b>${money(p.sal)}</b></span>${p.com?`<span>Commissions <b>${money(p.com)}</b></span>`:''}${num(p.rec.prime)?`<span>Prime <b>${money(p.rec.prime)}</b></span>`:''}${num(p.rec.avance)?`<span class="bad-t">Avance −${money(p.rec.avance)}</span>`:''}${num(p.rec.retenue)?`<span class="bad-t">Retenue −${money(p.rec.retenue)}</span>`:''}</div>
+ <div class="nums" style="font-size:18px"><span>Net à payer <b>${money(p.net)}</b></span></div>
+ <div class="acts">${p.rec.statut!=='paye'?`<button data-act="pedit" data-id="${esc(m.id)}">Modifier</button>`:''}${!p.rec.statut?`<button class="pri" data-act="pval" data-id="${esc(m.id)}">Valider</button>`:''}${p.rec.statut==='valide'?`<button class="pri" data-act="ppay" data-id="${esc(m.id)}">Marquer payé</button>`:''}<button class="ghost" data-act="pfiche" data-id="${esc(m.id)}">Fiche de paie</button></div></article>`}).join('')||'<p class="empty">Aucun employé. Ajoutez votre équipe dans Réglages.</p>'}</div>`;}
+function paieRec(m,mo){S.paies=S.paies||[];const id='p-'+mo+'-'+m.id;let r=S.paies.find(x=>x.id===id);if(!r){r={id,mo,pid:m.id,statut:''};S.paies.push(r)}return r}
+function ficheHTML(m,mo,p){const A=S.agence,mn=parseD(mo+'-01').toLocaleDateString('fr-FR',{month:'long',year:'numeric'});
+ const rows=[['Salaire de base',p.sal]].concat(p.comApp?[['Commissions apporteur',p.comApp]]:[]).concat(p.comVente?[['Commissions sur ventes',p.comVente]]:[]).concat(num(p.rec.prime)?[['Prime',num(p.rec.prime)]]:[]).concat(num(p.rec.avance)?[['Avance déjà reçue',-num(p.rec.avance)]]:[]).concat(num(p.rec.retenue)?[['Retenue',-num(p.rec.retenue)]]:[]);
+ return`<div class="inv"><div class="row sp wrap" style="align-items:flex-start"><div class="row"><div class="lgi">${lgHTML()}</div><div><b style="font-size:17px">${esc(A.nom)}</b><div style="color:#6b7280;font-size:13px">${esc(A.adresse||'')}</div></div></div><div style="text-align:right;margin-left:auto"><b style="font-size:19px">FICHE DE PAIE</b><div>${esc(mn)}</div></div></div>
+ <p style="margin:14px 0 6px"><b>${esc(m.nom)}</b> · ${esc(m.roles.map(r=>ROLES[r]||r).join(' + '))}${m.tel?' · '+esc(m.tel):''}</p>
+ <p style="color:#6b7280;font-size:13px;margin:0 0 8px">Présence ${p.jours}/${p.ouvr} jours · ${p.retards} retard(s) · ${p.rap} rapport(s) · tâches ${p.tf}/${p.tk}${p.ventes?' · '+p.ventes+' billet(s)':''}</p>
+ <table><tbody>${rows.map(([l,v])=>`<tr><td>${esc(l)}</td><td style="text-align:right;white-space:nowrap">${v<0?'−'+money(-v):money(v)}</td></tr>`).join('')}</tbody></table>
+ <div class="tot"><span><b>Net à payer</b></span><b>${money(p.net)}</b>${p.rec.statut==='paye'?`<span style="color:#6b7280">Payé le ${esc(dShort(p.rec.datePaye||today()))} (${esc(p.rec.mode||'')})</span><b style="color:#15803d">Payé</b>`:''}</div>
+ ${p.rec.note?`<p style="color:#6b7280;font-size:13px">Note : ${esc(p.rec.note)}</p>`:''}<p style="color:#6b7280;font-size:13px;margin:12px 0 0">${p.rec.valPar?'Validée par '+esc(nameOf(p.rec.valPar)):'Non validée'}</p></div>`}
+function ficheText(m,mo,p){return`Fiche de paie — ${S.agence.nom}
+${m.nom} · ${parseD(mo+'-01').toLocaleDateString('fr-FR',{month:'long',year:'numeric'})}
+Présence : ${p.jours}/${p.ouvr} jours · retards : ${p.retards} · rapports : ${p.rap}
+Salaire : ${money(p.sal)}${p.com?`
+Commissions : ${money(p.com)}`:''}${num(p.rec.prime)?`
+Prime : ${money(p.rec.prime)}`:''}${num(p.rec.avance)?`
+Avance : −${money(p.rec.avance)}`:''}${num(p.rec.retenue)?`
+Retenue : −${money(p.rec.retenue)}`:''}
+Net à payer : ${money(p.net)}${p.rec.statut==='paye'?`
+Payé le ${dShort(p.rec.datePaye||today())} (${p.rec.mode||''})`:''}`}
 function openDepense(){
  const body=`<div class="f2"><div><label for="e-cat">Catégorie</label><select id="e-cat">${CATDEP().map(c=>`<option>${esc(c)}</option>`).join('')}</select></div><div><label for="e-lib">Détail</label><input id="e-lib" placeholder="Ex. taxi pour l'ambassade"></div>
  <div><label for="e-mt">Montant</label><input id="e-mt" type="number" min="0" step="0.01" inputmode="decimal" required></div><div><label for="e-dv">Devise</label><select id="e-dv"><option value="$">Dollar ($)</option><option value="CDF">Franc congolais (CDF)</option></select></div>
@@ -1245,7 +1289,7 @@ function vReglages(){
  <section class="card"><h3>Effets visuels (verre)</h3><p class="small muted" style="margin-top:0">En automatique, les effets sont coupés sur les téléphones faibles pour garder l'application rapide.</p><div class="seg" role="group" aria-label="Effets visuels">${[['auto','Automatique'],['on','Activés'],['off','Désactivés']].map(([k,n])=>`<button class="${(S.fx||'auto')===k?'pri':''}" data-act="fx" data-f="${k}" aria-pressed="${(S.fx||'auto')===k}">${n}</button>`).join('')}</div></section>
  ${S.isSuper?'':(()=>{const a=aboOf(S.abo);return`<section class="card"><div class="row sp wrap"><h3>Abonnement</h3><span class="chip ${a.k==='actif'?'ok':a.k==='essai'?'warn':'bad'}">${a.txt}</span></div><p class="small" style="margin-top:0">${a.k==='essai'?`Essai gratuit jusqu'au ${esc(dFull(a.fin))}.`:a.k==='actif'?`Payé jusqu'au ${esc(dFull(a.fin))}.`:'Expiré.'} ${PRIX()} $ par mois pour toute l'agence.</p><button class="pri" data-act="payer">${a.k==='actif'?'Renouveler':"Activer l'abonnement"}</button></section>`})()}
  ${isAdm()?`<section class="card"><h3>Sauvegarde</h3><p class="small" style="margin-top:0">Toutes vos données sont enregistrées en ligne automatiquement, à chaque action. Vous pouvez aussi garder une copie sur votre téléphone ou votre ordinateur.</p><button data-act="backup">Télécharger la sauvegarde Excel</button></section>`:''}
- <section class="card pink"><h3>Compte</h3><p class="small">Connecté : <b>${esc(me()?.nom||'')}</b> (${esc(me()?.tel||'')}). Les données sont enregistrées en ligne et partagées avec toute l'équipe en direct.</p><p class="small muted">Version 2.0 — 18 décembre 2026</p><button data-act="logout">Se déconnecter</button></section></div>`;
+ <section class="card pink"><h3>Compte</h3><p class="small">Connecté : <b>${esc(me()?.nom||'')}</b> (${esc(me()?.tel||'')}). Les données sont enregistrées en ligne et partagées avec toute l'équipe en direct.</p><p class="small muted">Version 2.1 — 18 décembre 2026</p><button data-act="logout">Se déconnecter</button></section></div>`;
 }
 function openMembre(){
  let cc='243';try{cc=localStorage.getItem('agence_ms_cc')||'243'}catch(e){}
@@ -1338,6 +1382,12 @@ document.addEventListener('click',e=>{
   case'dsend':{const b=B(),x=(b.docs||[]).slice(-1)[0];if(!x)return;const w=window.open('','_blank');docUrl(x.path).then(u=>{const m=`Bonjour ${b.client}, voici votre billet ${b.trajet}${b.pnr?' (PNR '+b.pnr+')':''}${b.depart?', départ le '+fmtDT(b.depart):''} :\n${u}\nTéléchargez-le, le lien est valable 7 jours. Bon voyage ! — ${S.agence.nom}`;const l=wa(b.tel,m);if(w)w.location=l;else location.href=l;log(`Billet envoyé au client — ${b.client}, ${b.trajet}`);save()}).catch(e=>{if(w)w.close();toast('Envoi impossible : '+e.message)});return}
   case'ccopy':copy(clientsAll().filter(c=>c.tel).map(c=>`${c.nom} : ${c.tel}`).join('\n'));return;
   case'ag':S.ag=a.dataset.f;break;
+  case'pedit':{const m=S.membres.find(x=>x.id===id),mo=D().slice(0,7),p=paieCalc(m,mo);openDlg('Paie de '+m.nom,`<div class="f2"><div><label for="q-s">Salaire de base ($)</label><input id="q-s" type="number" min="0" step="0.01" value="${esc(p.sal||'')}"></div><div><label for="q-p">Prime ($)</label><input id="q-p" type="number" min="0" step="0.01" value="${esc(p.rec.prime??'')}"></div><div><label for="q-a">Avance déjà donnée ($)</label><input id="q-a" type="number" min="0" step="0.01" value="${esc(p.rec.avance??'')}"></div><div><label for="q-r">Retenue ($)</label><input id="q-r" type="number" min="0" step="0.01" value="${esc(p.rec.retenue??'')}"></div></div><label for="q-n">Note</label><input id="q-n" value="${esc(p.rec.note||'')}" placeholder="Ex. prime pour objectif atteint"><label class="ck"><input type="checkbox" id="q-def" checked> Garder ce salaire pour les prochains mois</label>`,'Enregistrer',()=>{const r=paieRec(m,mo),sal=num(val('q-s'));r.salaire=sal;r.prime=num(val('q-p'));r.avance=num(val('q-a'));r.retenue=num(val('q-r'));r.note=val('q-n').trim();if(dform.querySelector('#q-def').checked&&sal!==num(m.salaire)){m.salaire=sal;sb.from('membres').update({salaire:sal}).eq('id',m.id).then(()=>{})}log(`Paie de ${m.nom} modifiée`)});return}
+  case'pval':{const m=S.membres.find(x=>x.id===id),mo=D().slice(0,7),r=paieRec(m,mo),p=paieCalc(m,mo);if(r.salaire==null)r.salaire=p.sal;r.statut='valide';r.valPar=S.me;r.valLe=today();log(`Paie validée : ${m.nom}, ${money(p.net)}`);break}
+  case'ppay':{const m=S.membres.find(x=>x.id===id),mo=D().slice(0,7);openDlg('Paiement de '+m.nom,`<p>Net à payer : <b>${money(paieCalc(m,mo).net)}</b></p><label for="q-m">Payé en</label><select id="q-m">${MODES.map(x=>`<option>${x}</option>`).join('')}</select><label class="ck"><input type="checkbox" id="q-dep" checked> Ajouter aux dépenses du mois (catégorie Salaires)</label>`,'Confirmer le paiement',()=>{const r=paieRec(m,mo),p=paieCalc(m,mo);r.statut='paye';r.datePaye=today();r.mode=val('q-m');r.montantPaye=p.net;
+   if(dform.querySelector('#q-dep').checked&&p.net>0){S.depenses=S.depenses||[];S.depenses.push({id:uid(),date:today(),heure:hm(),cat:'Salaires',lib:`${m.nom} — ${parseD(mo+'-01').toLocaleDateString('fr-FR',{month:'long'})}`,montant:p.net,devise:'$',mode:r.mode,par:S.me,bureau:m.bureau||curBureau()})}
+   log(`Salaire payé : ${m.nom}, ${money(p.net)} (${r.mode})`)});return}
+  case'pfiche':{const m=S.membres.find(x=>x.id===id),mo=D().slice(0,7),p=paieCalc(m,mo);openDlg('Fiche de paie',ficheHTML(m,mo,p)+`<div class="acts">${m.tel?`<a class="btn" href="${esc(wa(m.tel,ficheText(m,mo,p)))}" target="_blank" rel="noopener">${ico('wa')}Envoyer à ${esc(m.nom)}</a>`:''}<button type="button" data-act="print">Imprimer / PDF</button></div>`,null);return}
   case'vf':S.vf=a.dataset.f;break;
   case'vnew':openVisa();return;
   case'vedit':openVisa((S.visas||[]).find(x=>x.id===id));return;
