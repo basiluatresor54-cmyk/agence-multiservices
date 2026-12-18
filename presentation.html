@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Basilua — Gestion d'agence multiservices</title>
+<meta name="description" content="L'application pour gérer votre agence de voyage et multiservices : billets, visas, Mobile Money, caisse, équipe, présence et rapports. Essai gratuit 3 jours.">
+<meta name="theme-color" content="#0F766E">
+<link rel="icon" type="image/png" href="favicon-64.png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta property="og:title" content="Basilua — Gestion d'agence multiservices">
+<meta property="og:description" content="Billets, visas, caisse, équipe et rapports dans une seule application. 3 jours gratuits.">
+<meta property="og:image" content="icon-512.png">
+<style>
+:root{--b:15,118,110;--b2:20,184,166;--ink:#0f172a;--mu:#64748b;--bg:#f6f8fb;--card:#fff;--ln:#e5e7eb}
+*{box-sizing:border-box}html{scroll-behavior:smooth}
+body{margin:0;font:17px/1.55 -apple-system,BlinkMacSystemFont,"SF Pro Text",Inter,"Segoe UI",Roboto,sans-serif;color:var(--ink);background:var(--bg)}
+a{color:inherit}
+.wrap{max-width:1080px;margin:0 auto;padding:0 20px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:52px;padding:12px 24px;border-radius:16px;font-weight:750;text-decoration:none;font-size:17px}
+.btn.pri{background:linear-gradient(135deg,rgb(var(--b)),rgb(var(--b2)));color:#fff;box-shadow:0 10px 28px rgba(15,118,110,.32)}
+.btn.sec{background:#fff;color:rgb(var(--b));border:1.5px solid rgba(var(--b),.35)}
+.btn:focus-visible{outline:3px solid #0f172a;outline-offset:3px}
+header.hero{background:radial-gradient(900px 500px at 10% -10%,rgba(var(--b2),.35),transparent 60%),radial-gradient(700px 500px at 100% 0,rgba(var(--b),.28),transparent 60%),linear-gradient(180deg,#e9f7f5,#f6f8fb);padding:28px 0 56px}
+.nav{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.brand{display:flex;align-items:center;gap:10px;font-weight:800;text-decoration:none}.brand img{width:40px;height:40px;border-radius:11px}
+.hgrid{display:grid;grid-template-columns:1.1fr .9fr;gap:40px;align-items:center;margin-top:44px}
+h1{font-size:clamp(34px,5.6vw,58px);line-height:1.05;letter-spacing:-.035em;margin:0 0 16px}
+h1 em{font-style:normal;background:linear-gradient(120deg,rgb(var(--b)),rgb(var(--b2)));-webkit-background-clip:text;background-clip:text;color:transparent}
+.lead{font-size:clamp(17px,2.2vw,20px);color:#334155;margin:0 0 26px;max-width:560px}
+.cta{display:flex;gap:12px;flex-wrap:wrap}.note{color:var(--mu);font-size:14px;margin-top:12px}
+.phone{justify-self:center;width:min(320px,80vw);aspect-ratio:9/18;border-radius:40px;background:#0f172a;padding:12px;box-shadow:0 30px 80px rgba(15,23,42,.28)}
+.screen{height:100%;border-radius:30px;overflow:hidden;background:linear-gradient(180deg,#f0fdfa,#fff);display:flex;flex-direction:column}
+.sh{background:linear-gradient(115deg,rgb(var(--b)),rgb(var(--b2)));color:#fff;padding:16px;display:flex;align-items:center;gap:10px}.sh img{width:34px;height:34px;border-radius:9px;background:#fff}
+.sc{padding:12px;display:grid;gap:10px}.kp{background:#fff;border-radius:16px;padding:12px 14px;box-shadow:0 2px 10px rgba(15,23,42,.06)}.kp b{font-size:22px;display:block}.kp span{font-size:12px;color:var(--mu)}
+.kp.big{background:linear-gradient(135deg,rgb(var(--b)),rgb(var(--b2)));color:#fff}.kp.big span{color:rgba(255,255,255,.85)}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+section{padding:64px 0}h2{font-size:clamp(28px,4vw,40px);letter-spacing:-.03em;margin:0 0 10px;line-height:1.1}.sub{color:var(--mu);margin:0 0 30px;max-width:640px}
+.feat{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:16px}
+.card{background:var(--card);border:1px solid var(--ln);border-radius:22px;padding:22px}
+.card h3{margin:10px 0 6px;font-size:19px}.card p{margin:0;color:#475569;font-size:15.5px}
+.ic{width:44px;height:44px;border-radius:13px;display:grid;place-items:center;background:rgba(var(--b),.12);color:rgb(var(--b))}.ic svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.steps{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;counter-reset:s}.steps .card{position:relative;padding-top:56px}.steps .card::before{counter-increment:s;content:counter(s);position:absolute;top:18px;left:22px;width:28px;height:28px;border-radius:50%;background:rgb(var(--b));color:#fff;display:grid;place-items:center;font-weight:800;font-size:15px}
+.prices{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+.price{text-align:center;position:relative}.price .p{font-size:40px;font-weight:850;letter-spacing:-.03em;margin:6px 0 0}.price .m{color:var(--mu);font-size:14px}
+.price .gift{display:inline-block;margin-top:10px;background:#dcfce7;color:#166534;font-weight:750;font-size:13px;padding:4px 10px;border-radius:99px}
+.price.best{border:2px solid rgb(var(--b));box-shadow:0 18px 40px rgba(15,118,110,.18)}.price .tag{position:absolute;top:-12px;left:50%;transform:translateX(-50%);background:rgb(var(--b));color:#fff;font-size:12px;font-weight:800;padding:4px 12px;border-radius:99px;white-space:nowrap}
+.all{margin-top:18px;color:#475569;font-size:15px;text-align:center}
+details{background:#fff;border:1px solid var(--ln);border-radius:16px;padding:14px 18px;margin-bottom:10px}summary{font-weight:700;cursor:pointer}details p{color:#475569;margin:10px 0 0}
+.final{background:linear-gradient(135deg,rgb(var(--b)),rgb(var(--b2)));color:#fff;border-radius:28px;padding:44px 28px;text-align:center}
+.final .btn.pri{background:#fff;color:rgb(var(--b));box-shadow:none}.final .btn.sec{background:transparent;color:#fff;border-color:rgba(255,255,255,.6)}
+footer{padding:30px 0 50px;color:var(--mu);font-size:14px;text-align:center}
+@media (max-width:860px){.hgrid{grid-template-columns:1fr}.phone{display:none}.steps{grid-template-columns:1fr}.prices{grid-template-columns:1fr 1fr}}
+@media (prefers-reduced-motion:no-preference){.card{transition:transform .25s}.card:hover{transform:translateY(-3px)}}
+</style>
+</head>
+<body>
+<header class="hero">
+ <div class="wrap">
+  <nav class="nav" aria-label="Haut de page"><a class="brand" href="#"><img src="icon-192.png" alt="">Basilua</a><a class="btn sec" style="min-height:44px;padding:8px 16px;font-size:15px" href="index.html" data-keep>Se connecter</a></nav>
+  <div class="hgrid">
+   <div>
+    <h1>Toute votre agence <em>dans votre poche</em></h1>
+    <p class="lead">Billets, visas, Mobile Money, caisse, équipe, présence et rapports. Le propriétaire suit tout en direct, même depuis l'étranger.</p>
+    <div class="cta"><a class="btn pri" href="index.html#inscription" data-keep>Essayer gratuitement 3 jours</a><a class="btn sec" href="https://wa.me/243851507510?text=Bonjour%20BASILUA%20TECH%2C%20je%20voudrais%20une%20d%C3%A9monstration%20de%20l%27application%20d%27agence." target="_blank" rel="noopener">Démonstration sur WhatsApp</a></div>
+    <p class="note">Sans carte bancaire · Fonctionne sur téléphone et ordinateur · Installation en 1 minute</p>
+   </div>
+   <div class="phone" aria-hidden="true"><div class="screen">
+    <div class="sh"><img src="icon-192.png" alt=""><div><b>Votre agence</b><div style="font-size:12px;opacity:.85">Suivi en direct</div></div></div>
+    <div class="sc"><div class="kp big"><b>12</b><span>billets émis aujourd'hui</span></div>
+     <div class="row2"><div class="kp"><b>1 840 $</b><span>encaissé</span></div><div class="kp"><b>165 $</b><span>gain de l'agence</span></div></div>
+     <div class="kp"><b>4 / 5</b><span>employés au bureau · 1 en sortie (ambassade)</span></div>
+     <div class="kp"><b>3</b><span>voyageurs à rappeler demain</span></div></div>
+   </div></div>
+  </div>
+ </div>
+</header>
+
+<main>
+<section><div class="wrap">
+ <h2>Tout ce qu'une agence utilise chaque jour</h2>
+ <p class="sub">Pensée avec de vraies agences de Kinshasa : partenaires sur WhatsApp, systèmes comme Servivuelo ou APG, règlement du soir, dollars et francs congolais.</p>
+ <div class="feat">
+  <div class="card"><div class="ic"><svg viewBox="0 0 24 24"><path d="M22 2L11 13M22 2l-7 20-4-9-9-4z"/></svg></div><h3>Billets</h3><p>De la demande au partenaire jusqu'au billet émis, avec la commission, les fees et la facture automatique.</p></div>
+  <div class="card"><div class="ic"><svg viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h3"/></svg></div><h3>Visas</h3><p>Chaque dossier suit ses étapes et ses documents. Le client est informé sur WhatsApp à chaque avancée.</p></div>
+  <div class="card"><div class="ic"><svg viewBox="0 0 24 24"><rect x="2" y="6" width="20" height="13" rx="2"/><path d="M2 10h20M6 15h3"/></svg></div><h3>Caisse et argent</h3><p>Caisse du jour en $ et en CDF, dépenses, bénéfice net, créances clients et paie de l'équipe.</p></div>
+  <div class="card"><div class="ic"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M21.5 20a6.5 6.5 0 0 0-4-6"/></svg></div><h3>Équipe et présence</h3><p>Arrivée et départ signés, sorties du bureau, tâches du jour, objectifs, réunions et alertes.</p></div>
+  <div class="card"><div class="ic"><svg viewBox="0 0 24 24"><path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 5-6"/></svg></div><h3>Rapports en direct</h3><p>Le propriétaire voit qui est où, le fil de la journée, les rapports du soir et les graphiques du mois.</p></div>
+  <div class="card"><div class="ic"><svg viewBox="0 0 24 24"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/></svg></div><h3>Notifications</h3><p>Vous êtes averti quand quelqu'un arrive, sort, émet un billet ou demande une validation.</p></div>
+  <div class="card"><div class="ic"><svg viewBox="0 0 24 24"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg></div><h3>WhatsApp partout</h3><p>Messages prêts pour les partenaires et les clients : devis, rappels de vol, documents, factures.</p></div>
+  <div class="card"><div class="ic"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM20 14v.01M14 20h.01M20 20h-3"/></svg></div><h3>Factures sûres</h3><p>Factures numérotées à votre logo, code QR de vérification, ticket de caisse et PDF.</p></div>
+ </div>
+</div></section>
+
+<section style="background:#fff"><div class="wrap">
+ <h2>Prête en 3 étapes</h2><p class="sub">Pas d'installation compliquée : un lien suffit.</p>
+ <div class="steps">
+  <div class="card"><h3>Créez votre agence</h3><p>Votre nom, votre numéro et un mot de passe. L'essai de 3 jours commence tout de suite.</p></div>
+  <div class="card"><h3>Ajoutez votre équipe</h3><p>Chaque employé reçoit son accès. Importez vos anciens fichiers Excel en un clic.</p></div>
+  <div class="card"><h3>Suivez tout en direct</h3><p>Billets, caisse, présence et rapports arrivent sur votre téléphone, où que vous soyez.</p></div>
+ </div>
+</div></section>
+
+<section id="tarifs"><div class="wrap">
+ <h2>Un prix simple pour toute l'agence</h2><p class="sub">Le même prix, quel que soit le nombre d'employés. Plus vous prenez longtemps, plus vous gagnez de mois.</p>
+ <div class="prices">
+  <div class="card price"><div class="m">1 mois</div><div class="p">5 $</div><div class="m">par mois</div></div>
+  <div class="card price"><div class="m">3 mois</div><div class="p">13 $</div><div class="m">soit 4,33 $ par mois</div><span class="gift">2 $ d'économie</span></div>
+  <div class="card price best"><span class="tag">Le plus choisi</span><div class="m">6 mois</div><div class="p">25 $</div><div class="m">soit 4,17 $ par mois</div><span class="gift">1 mois offert</span></div>
+  <div class="card price"><div class="m">12 mois</div><div class="p">50 $</div><div class="m">soit 4,17 $ par mois</div><span class="gift">2 mois offerts</span></div>
+ </div>
+ <p class="all">Paiement par Mobile Money · Activation dès réception · 3 jours d'essai gratuit pour commencer</p>
+</div></section>
+
+<section style="padding-top:0"><div class="wrap" style="max-width:760px">
+ <h2>Questions fréquentes</h2>
+ <details><summary>Faut-il un ordinateur ?</summary><p>Non. L'application marche sur téléphone (Android ou iPhone) et aussi sur ordinateur. Elle s'installe comme une vraie application.</p></details>
+ <details><summary>Et sans internet ?</summary><p>Vous pouvez continuer à travailler : vos saisies sont gardées et envoyées dès que le réseau revient.</p></details>
+ <details><summary>Mes données sont-elles en sécurité ?</summary><p>Chaque agence ne voit que ses propres données. Une sauvegarde complète est faite chaque nuit, et vous pouvez exporter un fichier Excel quand vous voulez.</p></details>
+ <details><summary>Je travaille déjà avec des fichiers Excel</summary><p>Importez-les : billets, clients et prospects entrent dans l'application sans tout retaper.</p></details>
+ <details><summary>Combien d'employés puis-je ajouter ?</summary><p>Autant que vous voulez. Le prix est le même pour toute l'agence.</p></details>
+</div></section>
+
+<section style="padding-top:0"><div class="wrap"><div class="final">
+ <h2 style="color:#fff">Commencez aujourd'hui</h2><p style="margin:0 0 24px;opacity:.92">3 jours gratuits, sans engagement.</p>
+ <div class="cta" style="justify-content:center"><a class="btn pri" href="index.html#inscription" data-keep>Créer mon agence</a><a class="btn sec" href="https://wa.me/243851507510" target="_blank" rel="noopener">Nous écrire sur WhatsApp</a></div>
+</div></div></section>
+</main>
+<footer><div class="wrap">BASILUA TECH · Kinshasa, RD Congo · +243 851 507 510</div></footer>
+<script>
+/* garde le lien de parrainage (?ref=...) sur les boutons d'inscription */
+(function(){var r=new URLSearchParams(location.search).get('ref');if(!r)return;document.querySelectorAll('a[data-keep]').forEach(function(a){var h=a.getAttribute('href'),i=h.indexOf('#');a.setAttribute('href',(i<0?h:h.slice(0,i))+'?ref='+encodeURIComponent(r)+(i<0?'':h.slice(i)))})})();
+</script>
+</body>
+</html>
