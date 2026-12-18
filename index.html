@@ -214,7 +214,8 @@ dialog::backdrop{animation:fadebd .25s ease}
 .cta{display:grid;justify-items:center;gap:12px}
 .daybar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:-4px 0 16px}
 .daybar .dnav{width:44px;padding:0;display:grid;place-items:center;border-radius:14px}
-.dpick{position:relative;display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 14px;border-radius:14px;background:var(--card);border:1px solid var(--ln);font-weight:650;font-size:15px;cursor:pointer;color:var(--bt)}
+.daybar .dnav{flex:none}
+.dpick{flex:0 1 auto;white-space:nowrap;overflow:hidden;position:relative;display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 14px;border-radius:14px;background:var(--card);border:1px solid var(--ln);font-weight:650;font-size:15px;cursor:pointer;color:var(--bt)}
 html.glass .dpick{background:var(--gl2);border-color:var(--glb)}
 .dpick span{color:var(--ink);text-transform:capitalize}
 .dpick input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer;min-height:0;padding:0;border:0}
@@ -351,7 +352,7 @@ const curBureau=()=>isAdm()?(S.bv||myBureau()):myBureau();
 function bureauFilter(){if(!BUR().length)return'';if(isAdm())return S.bv||'';return myBureau()}
 function burSel(){if(!BUR().length)return'';if(!isAdm())return myBureau()?`<span class="chip" style="align-self:center">Bureau : ${esc(burNom(myBureau()))}</span>`:'';
  return`<select id="bv" aria-label="Bureau affiché" style="width:auto;min-height:44px;font-weight:650"><option value="">Tous les bureaux</option>${BUR().map(b=>`<option value="${esc(b.id)}" ${S.bv===b.id?'selected':''}>${esc(b.nom)}</option>`).join('')}</select>`}
-function dayBar(){const d=D(),t=today();return`<div class="daybar"><button type="button" class="dnav" data-act="dprev" aria-label="Jour précédent"><svg class="i" viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg></button><label class="dpick"><svg class="i" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg><span>${d===t?"Aujourd'hui · ":''}${esc(dLong(d))}</span><input type="date" id="dpick" value="${d}" max="${t}" aria-label="Choisir une date"></label><button type="button" class="dnav" data-act="dnext" ${d>=t?'disabled':''} aria-label="Jour suivant"><svg class="i" viewBox="0 0 24 24"><path d="M9 18l6-6-6-6"/></svg></button>${d!==t?`<button type="button" class="pri" data-act="dtoday">Aujourd'hui</button>`:''}${burSel()}</div>`}
+function dayBar(){const d=D(),t=today();return`<div class="daybar"><button type="button" class="dnav" data-act="dprev" aria-label="Jour précédent"><svg class="i" viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg></button><label class="dpick"><svg class="i" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg><span>${d===t?"Aujourd'hui · ":''}${esc(parseD(d).toLocaleDateString('fr-FR',{weekday:'short',day:'numeric',month:'short',year:d.slice(0,4)===t.slice(0,4)?undefined:'numeric'}))}</span><input type="date" id="dpick" value="${d}" max="${t}" aria-label="Choisir une date"></label><button type="button" class="dnav" data-act="dnext" ${d>=t?'disabled':''} aria-label="Jour suivant"><svg class="i" viewBox="0 0 24 24"><path d="M9 18l6-6-6-6"/></svg></button>${d!==t?`<button type="button" class="pri" data-act="dtoday">Aujourd'hui</button>`:''}${burSel()}</div>`}
 const loadedDays=new Set();
 async function loadDay(d){if(loadedDays.has(d)||!sb||!AID)return;loadedDays.add(d);
  const cut=new Date(Date.now()-59*864e5);if(parseD(d)>=cut)return;
@@ -560,7 +561,7 @@ dform.addEventListener('input',e=>{if(e.target.id==='f-com')e.target.dataset.man
 const val=id=>dform.querySelector('#'+id)?.value??'';
 
 /* ---------- navigation ---------- */
-const VIEWS={argent:'Argent',clients:'Clients',admin:'Agences',jour:"Aujourd'hui",billets:'Billets',services:'Services',locataires:'Locataires',factures:'Factures',partenaires:'Partenaires',taches:'Tâches',rapports:'Rapports',reglages:'Réglages'};
+const VIEWS={prospects:'Prospects',argent:'Argent',clients:'Clients',admin:'Agences',jour:"Aujourd'hui",billets:'Billets',services:'Services',locataires:'Locataires',factures:'Factures',partenaires:'Partenaires',taches:'Tâches',rapports:'Rapports',reglages:'Réglages'};
 const IC={
  jour:'<path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
  billets:'<path d="M22 2 11 13"/><path d="M22 2l-7 20-4-9-9-4z"/>',
@@ -574,6 +575,7 @@ const IC={
  locataires:'<path d="M3 21h18"/><path d="M5 21V7l7-4 7 4v14"/><path d="M9 21v-5h6v5M9 10h.01M15 10h.01"/>',
  clients:'<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
  argent:'<rect x="2" y="6" width="20" height="14" rx="3"/><path d="M2 10h20M16 15h2"/>',
+ prospects:'<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5"/>',
  plus:'<circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/>',
  in:'<path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><path d="M10 17l5-5-5-5"/><path d="M15 12H3"/>',
  out:'<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5"/><path d="M21 12H9"/>',
@@ -585,8 +587,8 @@ const ini=n=>String(n||'?').split(/\s+/).map(w=>w[0]).join('').slice(0,2).toUppe
 function navFor(){let v=navFor0();if(S.isSuper)v.splice(1,0,'admin');return v}
 const svcSeg=()=>`<div class="tools"><div class="seg" role="group" aria-label="Services">${[['jour','Ventes'],['visa','Visas']].concat(S.agence.modLoc===false?[]:[['loc','Sous-location']]).map(([k,t])=>`<button class="${(S.sv||'jour')===k?'pri':''}" data-act="sv" data-f="${k}" aria-pressed="${(S.sv||'jour')===k}">${t}</button>`).join('')}</div></div>`;
 function navFor0(){
- if(has('gerant'))return['jour','billets','services','argent','factures','clients','taches','partenaires','rapports','reglages'];
- const v=['jour'];if(has('agent'))v.push('billets','services','argent');v.push('taches');if(has('agent'))v.push('clients','factures');v.push('rapports');return v;
+ if(has('gerant'))return['jour','billets','services','argent','prospects','factures','clients','taches','partenaires','rapports','reglages'];
+ const v=['jour'];if(has('agent'))v.push('billets','services','argent');v.push('prospects','taches');if(has('agent'))v.push('clients','factures');v.push('rapports');return v;
 }
 function applyFx(){
  const weak=(navigator.hardwareConcurrency||8)<=2||(navigator.deviceMemory||8)<=2;
@@ -601,8 +603,8 @@ function renderTop(){
  const fit=v.length<=5,shown=fit?v:v.slice(0,4),more=fit?[]:v.slice(4);
  const btn=(k,cls='')=>`<button type="button" class="${cls}" data-view="${k}" ${k===S.view?'aria-current="page"':''}>${ico(k)}<span>${VIEWS[k]}</span></button>`;
  $('#nav').innerHTML=shown.map(k=>btn(k)).join('')+more.map(k=>btn(k,'xs')).join('')+(more.length?`<button type="button" class="mo" data-act="more" ${more.includes(S.view)?'aria-current="page"':''}>${ico('plus')}<span>Plus</span></button>`:'');
- const fab=$('#fab'),fa=!isOwn()&&(S.view==='billets'&&(has('agent')||has('gerant'))?'bnew':S.view==='services'&&(has('agent')||has('gerant'))?(S.sv==='visa'?'vnew':S.sv==='loc'&&S.agence.modLoc!==false?'lnew':'snew'):S.view==='argent'&&(S.ag||'caisse')==='dep'?'dnew':S.view==='factures'&&(has('agent')||has('gerant'))?'fnew':S.view==='locataires'&&(has('agent')||has('gerant'))?'lnew':'');
- fab.hidden=!fa;fab.dataset.act=fa;fab.setAttribute('aria-label',fa==='bnew'?'Nouveau billet':fa==='vnew'?'Nouveau dossier visa':fa==='fnew'?'Nouvelle facture':fa==='dnew'?'Nouvelle dépense':fa==='lnew'?'Nouveau locataire':'Nouveau service');
+ const fab=$('#fab'),fa=!isOwn()&&(S.view==='billets'&&(has('agent')||has('gerant'))?'bnew':S.view==='services'&&(has('agent')||has('gerant'))?(S.sv==='visa'?'vnew':S.sv==='loc'&&S.agence.modLoc!==false?'lnew':'snew'):S.view==='prospects'&&(S.pf||'relance')!=='obj'?((S.pf==='visites')?'visnew':'pnew'):S.view==='argent'&&(S.ag||'caisse')==='dep'?'dnew':S.view==='factures'&&(has('agent')||has('gerant'))?'fnew':S.view==='locataires'&&(has('agent')||has('gerant'))?'lnew':'');
+ fab.hidden=!fa;fab.dataset.act=fa;fab.setAttribute('aria-label',fa==='bnew'?'Nouveau billet':fa==='pnew'?'Nouveau prospect':fa==='visnew'?'Nouvelle visite':fa==='vnew'?'Nouveau dossier visa':fa==='fnew'?'Nouvelle facture':fa==='dnew'?'Nouvelle dépense':fa==='lnew'?'Nouveau locataire':'Nouveau service');
  $('#hd-logo').innerHTML=lgHTML();
 }
 function render(){if(!S)return;if(ensureTasks(S,today()))save();const bf=bureauFilter();if(!bf)return render0();
@@ -610,7 +612,7 @@ function render(){if(!S)return;if(ensureTasks(S,today()))save();const bf=bureauF
  try{render0()}finally{for(const k in keep)S[k]=keep[k]}}
 function render0(){if(!S)return;pendingRender=false;$('.who').hidden=false;applyFx();
  const ab=aboOf(S.abo);if(!S.isSuper&&(ab.k==='expire'||ab.k==='bloque')){$('#nav').hidden=true;$('#fab').hidden=true;$('#ag-name').textContent=S.agence.nom;$('#who-n').textContent=me()?.nom||'';$('#who-av').textContent=ini(me()?.nom);$('#main').innerHTML=lockHTML(ab);lastV='';return}
- $('#nav').hidden=false;renderTop();const m=$('#main');m.innerHTML=({argent:vArgent,clients:vClients,admin:vAdmin,locataires:vLoc,jour:vJour,billets:vBillets,services:vServices,factures:vFactures,partenaires:vPart,taches:vTaches,rapports:vRapports,reglages:vReglages})[S.view]();
+ $('#nav').hidden=false;renderTop();const m=$('#main');m.innerHTML=({prospects:vProspects,argent:vArgent,clients:vClients,admin:vAdmin,locataires:vLoc,jour:vJour,billets:vBillets,services:vServices,factures:vFactures,partenaires:vPart,taches:vTaches,rapports:vRapports,reglages:vReglages})[S.view]();
  if(!['admin','reglages'].includes(S.view))m.innerHTML=m.innerHTML.replace(/(<h2 class="lt">[\s\S]*?<\/h2>)/,'$1'+dayBar());if(S.view!==lastV){m.style.animation='none';void m.offsetWidth;m.style.animation='';lastV=S.view;
  m.classList.remove('anim');void m.offsetWidth;m.classList.add('anim');
  let i=0;m.querySelectorAll('.cover,.card,.kpis>div,.bil,.empty').forEach(e=>{if(i<14)e.style.setProperty('--i',i++)});
@@ -687,6 +689,7 @@ function alerts(){
  if(r.length)a.push(`${r.length} voyageur(s) à rappeler pour un vol aujourd'hui ou demain.`);
  const c=S.billets.filter(b=>['demande','tarif','accord','infos'].includes(b.statut));
  if(c.length)a.push(`${c.length} billet(s) en cours : ${c.map(b=>esc(b.client)+' ('+esc(ST[b.statut])+')').join(', ')}.`);
+ {const rl=(S.prospects||[]).filter(p=>!['client','perdu'].includes(p.statut)&&p.relance&&p.relance<T);if(rl.length)a.push(`${rl.length} prospect(s) à relancer en retard : ${rl.slice(0,6).map(p=>esc(p.nom)).join(', ')}.`)}
  {const vs=(S.visas||[]).map(v=>({v,st:visaState(v)}));const rd=vs.filter(x=>x.st.rdvSoon),sk=vs.filter(x=>x.st.stuck);if(rd.length)a.push(`Rendez-vous visa dans 2 jours : ${rd.map(x=>esc(x.v.client)+' ('+esc(fmtDT(x.v.rdv))+')').join(', ')}.`);if(sk.length)a.push(`Dossiers visa bloqués depuis 7 jours ou plus : ${sk.map(x=>esc(x.v.client)).join(', ')}.`)}
  if(S.agence.modLoc!==false){const lr=(S.locataires||[]).filter(l=>l.actif!==false).map(l=>({l,st:locState(l)})).filter(x=>x.st.k==='retard');if(lr.length)a.push(`Locataires en retard : ${lr.map(x=>esc(x.l.nom)+' ('+x.st.retard+' j, '+lm(x.st.reste,x.l)+')').join(', ')}.`)}
  const so=S.billets.filter(b=>b.statut==='emis'&&solde(b)>0);
@@ -874,6 +877,53 @@ function openFacture(){
  e=>{if(e?.target?.id?.startsWith('l-lib')){const i=e.target.id.slice(5),t=S.typesServices.find(t=>t.nom===e.target.value);if(t){dform.querySelector('#l-p'+i).value=t.prix??''}}
   dform.querySelectorAll('.chq').forEach(x=>x.hidden=val('v-mode')!=='Chèque');const t=lines().reduce((a,l)=>a+l.qte*l.pu,0);dform.querySelector('#v-sum').textContent=`Total ${money(t)} (${cdf(t)}) au taux du jour`});
 }
+
+/* ---------- PROSPECTS & OBJECTIFS ---------- */
+const PST={nouveau:'Nouveau',contacte:'Contacté',devis:'Devis envoyé',client:'Client',perdu:'Perdu'};
+const OBJ=()=>({prospects:15,visites:10,devis:8,billets:5,visas:3,conv:30,...(S.agence.objectifs||{})});
+function weekOf(d){const x=parseD(d),k=(x.getDay()+6)%7;x.setDate(x.getDate()-k);const a=ymd(x);x.setDate(x.getDate()+6);return[a,ymd(x)]}
+const inW=(d,[a,b])=>d&&String(d).slice(0,10)>=a&&String(d).slice(0,10)<=b;
+function weekStats(w,pid){const P=(S.prospects||[]).filter(p=>!pid||p.agentId===pid),V=(S.visites||[]).filter(v=>!pid||v.par===pid);
+ const contactes=P.filter(p=>inW(p.dernier,w)||inW(p.date,w)).length,visites=V.filter(v=>inW(v.date,w)).length,devis=P.filter(p=>inW(p.devisDate,w)).length,clients=P.filter(p=>p.statut==='client'&&inW(p.clientDate,w)).length;
+ const billets=S.billets.filter(b=>b.statut==='emis'&&inW(b.dateEmis||b.date,w)&&(!pid||b.agentId===pid)).length,visas=(S.visas||[]).filter(v=>inW(v.date,w)&&(!pid||v.agentId===pid)).length;
+ const em=S.billets.filter(b=>b.statut==='emis'&&inW(b.dateEmis||b.date,w)&&(!pid||b.agentId===pid));
+ return{prospects:contactes,visites,devis,billets,visas,conv:devis?Math.round(clients/devis*100):0,ca:em.reduce((a,b)=>a+total(b),0),marge:em.reduce((a,b)=>a+gain(b),0)}}
+function prospMsg(p){const A=S.agence.nom;if(p.statut==='devis'&&num(p.devisMt))return`Bonjour ${p.nom}, comme convenu, voici notre proposition pour ${p.service||'votre demande'}${p.destination?' ('+p.destination+')':''} : ${money(p.devisMt)}, sous réserve de disponibilité. Nous restons à votre disposition. — ${A}`;
+ return`Bonjour ${p.nom}, c'est ${A}. Nous revenons vers vous concernant ${p.service||'votre demande'}${p.destination?' pour '+p.destination:''}. Êtes-vous toujours intéressé(e) ? — ${A}`}
+function vProspects(){
+ const f=S.pf||'relance',T=today(),mineOnly=!sup();let P=(S.prospects||[]).filter(p=>!mineOnly||p.agentId===S.me);
+ const tabs=[['relance','À relancer'],['tous','Tous'],['visites','Visites'],['obj','Objectifs']];
+ let h=`<h2 class="lt">Prospects</h2><div class="tools"><div class="seg" role="group" aria-label="Prospects">${tabs.map(([k,t])=>`<button class="${f===k?'pri':''}" data-act="pf" data-f="${k}" aria-pressed="${f===k}">${t}</button>`).join('')}</div></div>`;
+ if(f==='relance'||f==='tous'){
+  const open=P.filter(p=>!['client','perdu'].includes(p.statut)),due=open.filter(p=>p.relance&&p.relance<=T);
+  let L=f==='relance'?due:P;L=[...L].sort((a,b)=>String(a.relance||'9').localeCompare(String(b.relance||'9')));
+  h+=`<div class="kpis"><div><b>${due.length}</b><span>à relancer aujourd'hui</span></div><div><b>${open.length}</b><span>prospects en cours</span></div><div><b>${P.filter(p=>p.statut==='client').length}</b><span>devenus clients</span></div><div><b>${P.filter(p=>p.statut==='devis').length}</b><span>devis en attente</span></div></div>
+  <div class="grid">${L.map(p=>{const late=p.relance&&p.relance<T&&!['client','perdu'].includes(p.statut);return`<article class="bil"><div class="row sp wrap"><b>${esc(p.nom)}${p.entreprise?' · '+esc(p.entreprise):''}</b><span class="chip ${p.statut==='client'?'ok':p.statut==='perdu'?'':p.statut==='devis'?'warn':''}">${PST[p.statut]}</span></div>
+  <div class="small muted">${esc(p.type||'')}${p.service?' · '+esc(p.service):''}${p.destination?' · '+esc(p.destination):''}${p.source?' · source : '+esc(p.source):''} · ${esc(nameOf(p.agentId))}</div>
+  <div class="nums">${p.relance&&!['client','perdu'].includes(p.statut)?`<span class="${late?'bad-t':''}">Relance ${p.relance===T?"aujourd'hui":'le '+esc(dShort(p.relance))}${late?' (en retard)':''}</span>`:''}${num(p.devisMt)?`<span>Devis <b>${money(p.devisMt)}</b></span>`:''}${p.dernier?`<span class="muted">Dernier contact ${esc(dShort(p.dernier))}</span>`:''}</div>
+  ${p.action?`<div class="small">Prochaine action : ${esc(p.action)}</div>`:''}
+  <div class="acts">${!['client','perdu'].includes(p.statut)?`<button class="pri" data-act="pcont" data-id="${esc(p.id)}">Contacté</button><button data-act="pdev" data-id="${esc(p.id)}">Devis</button><button data-act="pwin" data-id="${esc(p.id)}">Transformer en vente</button>`:''}${p.tel?`<a class="btn" href="${esc(wa(p.tel,prospMsg(p)))}" target="_blank" rel="noopener">${ico('wa')}WhatsApp</a>`:''}<button class="ghost" data-act="pedit2" data-id="${esc(p.id)}">Modifier</button></div></article>`}).join('')||`<div class="empty cta"><span>${f==='relance'?'Aucune relance à faire aujourd\'hui.':'Aucun prospect.'}</span><button class="pri" data-act="pnew">Nouveau prospect</button></div>`}</div>`;
+ }
+ if(f==='visites'){const w=weekOf(D()),V=(S.visites||[]).filter(v=>!mineOnly||v.par===S.me).sort((a,b)=>String(b.date+b.heure).localeCompare(String(a.date+a.heure)));
+  h+=`<div class="kpis"><div><b>${V.filter(v=>inW(v.date,w)).length}</b><span>entreprises visitées cette semaine (objectif ${OBJ().visites})</span></div></div><section class="card"><ul class="list">${V.slice(0,100).map(v=>`<li><div class="row sp wrap"><b>${esc(v.entreprise)}</b><span class="small muted">${esc(dShort(v.date))} · ${esc(nameOf(v.par))}</span></div><div class="small">${esc(v.contact||'')}${v.tel?' · '+esc(v.tel):''}${v.resultat?' — '+esc(v.resultat):''}</div></li>`).join('')||'<li class="muted">Aucune visite enregistrée.</li>'}</ul></section>`}
+ if(f==='obj'){const w=weekOf(D()),o=OBJ(),st=weekStats(w,mineOnly?S.me:null);
+  const rows=[['prospects','Prospects contactés'],['visites','Entreprises visitées'],['devis','Devis envoyés'],['billets','Billets vendus'],['visas','Dossiers visa'],['conv','Taux de conversion des devis (%)']];
+  const bilan=`Bilan de la semaine du ${dShort(w[0])} au ${dShort(w[1])} — ${S.agence.nom}\n`+rows.map(([k,t])=>`${t} : ${st[k]}${k==='conv'?' %':''} / objectif ${o[k]}${k==='conv'?' %':''}`).join('\n')+`\nChiffre d'affaires billets : ${money(st.ca)} · marge : ${money(st.marge)}`;
+  h+=`<p class="muted" style="margin-top:-6px">Semaine du ${esc(dShort(w[0]))} au ${esc(dShort(w[1]))}${mineOnly?' · vos résultats':''} · tout se calcule seul</p><section class="card">${rows.map(([k,t])=>{const v=st[k],g=num(o[k])||1,pc=Math.min(100,v/g*100);return`<div style="margin:12px 0"><div class="row sp"><span>${t}</span><b>${v}${k==='conv'?' %':''} / ${o[k]}${k==='conv'?' %':''}</b></div><div style="height:10px;border-radius:5px;background:var(--ln)"><div style="height:10px;border-radius:5px;background:${pc>=100?'var(--ok)':'var(--brand)'};width:${pc.toFixed(0)}%"></div></div></div>`}).join('')}
+  <div class="nums"><span>Chiffre d'affaires billets <b>${money(st.ca)}</b></span><span>Marge <b>${money(st.marge)}</b></span></div><div class="acts"><button data-act="copy" data-t="${esc(bilan)}">Copier le bilan</button>${sendRepBtn(bilan)}${isAdm()?'<button class="ghost" data-act="objedit">Modifier les objectifs</button>':''}</div></section>`;
+  if(sup()){h+=`<section class="card" style="margin-top:14px"><h3>Par personne</h3><div class="scroll"><table><thead><tr><th>Nom</th><th>Prospects</th><th>Visites</th><th>Devis</th><th>Billets</th><th>Visas</th><th>Marge</th></tr></thead><tbody>${staff().map(m=>{const x=weekStats(w,m.id);return`<tr><td>${esc(m.nom)}</td><td>${x.prospects}</td><td>${x.visites}</td><td>${x.devis}</td><td>${x.billets}</td><td>${x.visas}</td><td>${money(x.marge)}</td></tr>`}).join('')}</tbody></table></div></section>`}
+ }
+ return h;
+}
+function openProspect(p0){const n=!p0,p=p0?{...p0}:{id:uid(),date:today(),type:'Particulier',nom:'',entreprise:'',tel:'',email:'',service:'Billet',destination:'',source:'',statut:'nouveau',dernier:today(),relance:addD(2),devisMt:'',action:'',comment:'',agentId:S.me};
+ const body=`<div class="f2"><div><label for="r-ty">Type</label><select id="r-ty">${['Particulier','Entreprise'].map(x=>`<option ${x===p.type?'selected':''}>${x}</option>`).join('')}</select></div><div><label for="r-no">Personne de contact</label><input id="r-no" value="${esc(p.nom)}" required></div>
+ <div><label for="r-en">Entreprise</label><input id="r-en" value="${esc(p.entreprise)}"></div><div><label for="r-tl">WhatsApp</label><input id="r-tl" type="tel" inputmode="tel" value="${esc(p.tel)}"></div>
+ <div><label for="r-sv">Service demandé</label><select id="r-sv">${['Billet','Visa','Billet + visa','Assurance','Mobile Money','Sous-location','Autre'].map(x=>`<option ${x===p.service?'selected':''}>${x}</option>`).join('')}</select></div><div><label for="r-ds">Destination / pays</label><input id="r-ds" value="${esc(p.destination)}"></div>
+ <div><label for="r-so">Source</label><select id="r-so">${['Bouche à oreille','Facebook','WhatsApp','Instagram','TikTok','Visite au bureau','Visite en entreprise','Apporteur','Autre'].map(x=>`<option ${x===p.source?'selected':''}>${x}</option>`).join('')}</select></div><div><label for="r-st">Statut</label><select id="r-st">${Object.entries(PST).map(([k,t])=>`<option value="${k}" ${k===p.statut?'selected':''}>${t}</option>`).join('')}</select></div>
+ <div><label for="r-rl">Prochaine relance</label><input id="r-rl" type="date" value="${esc(p.relance||'')}"></div><div><label for="r-ac">Prochaine action</label><input id="r-ac" value="${esc(p.action)}" placeholder="Ex. rappeler pour le devis"></div></div><label for="r-cm">Commentaires</label><input id="r-cm" value="${esc(p.comment)}">`;
+ openDlg(n?'Nouveau prospect':'Modifier le prospect',body,'Enregistrer',()=>{const nom=val('r-no').trim();if(!nom){toast('Nom obligatoire');return false}
+  const x={...p,type:val('r-ty'),nom,entreprise:val('r-en').trim(),tel:val('r-tl').trim(),service:val('r-sv'),destination:val('r-ds').trim(),source:val('r-so'),statut:val('r-st'),relance:val('r-rl'),action:val('r-ac').trim(),comment:val('r-cm').trim()};
+  if(x.statut==='client'&&!x.clientDate)x.clientDate=today();S.prospects=S.prospects||[];const i=S.prospects.findIndex(y=>y.id===x.id);if(i>=0)S.prospects[i]=x;else S.prospects.push(x);log(n?`Nouveau prospect : ${x.nom}${x.entreprise?' ('+x.entreprise+')':''}`:`Prospect modifié : ${x.nom}`)});}
 
 /* ---------- VISAS ---------- */
 const ETAPES_DEF=['Consultation','Documents reçus','Formulaire rempli','Rendez-vous pris','Dossier déposé','En attente de décision','Décision','Passeport remis'];
@@ -1229,6 +1279,7 @@ function rapport(pid,d){
  if(sor.length)L.push('Sorties :',...sor.map(({s,r})=>`• ${s.heure}–${r?r.heure:'pas encore revenu'} ${s.motif} (${s.lieu})${r?.note?' — '+r.note:''}`));
  L.push(`Tâches : ${dn.length}/${tk.length} faites${tk.length-dn.length?` (restent : ${tk.filter(t=>t.statut!=='fait').map(t=>t.titre).join(', ')})`:''}`);
  if(m.roles.includes('agent')||bl.length)L.push(`Billets émis : ${bl.length} · encaissé ${money(bl.reduce((a,b)=>a+num(b.paye),0))} · gain agence ${money(bl.reduce((a,b)=>a+gain(b),0))}`);
+ const pc=(S.prospects||[]).filter(p=>p.agentId===pid&&(p.dernier===d||p.date===d)).length,vi=(S.visites||[]).filter(v=>v.par===pid&&v.date===d);if(pc)L.push(`Prospects contactés : ${pc}`);if(vi.length)L.push(`Entreprises visitées : ${vi.length} (${vi.map(v=>v.entreprise).join(', ')})`);
  const vz=(S.visas||[]).filter(v=>(v.hist||[]).some(h=>h.date===d&&h.par===pid));if(vz.length)L.push(`Dossiers visa avancés : ${vz.length} (${vz.map(v=>v.client).join(', ')})`);
  const ly=(S.loyers||[]).filter(v=>v.date===d&&v.par===pid);if(ly.length)L.push(`Loyers encaissés : ${ly.length} versement(s)`);
  if(sv.length)L.push(`Services : ${sv.length} (${sv.map(s=>typeNom(s.typeId)).join(', ')})`);
@@ -1289,7 +1340,7 @@ function vReglages(){
  <section class="card"><h3>Effets visuels (verre)</h3><p class="small muted" style="margin-top:0">En automatique, les effets sont coupés sur les téléphones faibles pour garder l'application rapide.</p><div class="seg" role="group" aria-label="Effets visuels">${[['auto','Automatique'],['on','Activés'],['off','Désactivés']].map(([k,n])=>`<button class="${(S.fx||'auto')===k?'pri':''}" data-act="fx" data-f="${k}" aria-pressed="${(S.fx||'auto')===k}">${n}</button>`).join('')}</div></section>
  ${S.isSuper?'':(()=>{const a=aboOf(S.abo);return`<section class="card"><div class="row sp wrap"><h3>Abonnement</h3><span class="chip ${a.k==='actif'?'ok':a.k==='essai'?'warn':'bad'}">${a.txt}</span></div><p class="small" style="margin-top:0">${a.k==='essai'?`Essai gratuit jusqu'au ${esc(dFull(a.fin))}.`:a.k==='actif'?`Payé jusqu'au ${esc(dFull(a.fin))}.`:'Expiré.'} ${PRIX()} $ par mois pour toute l'agence.</p><button class="pri" data-act="payer">${a.k==='actif'?'Renouveler':"Activer l'abonnement"}</button></section>`})()}
  ${isAdm()?`<section class="card"><h3>Sauvegarde</h3><p class="small" style="margin-top:0">Toutes vos données sont enregistrées en ligne automatiquement, à chaque action. Vous pouvez aussi garder une copie sur votre téléphone ou votre ordinateur.</p><button data-act="backup">Télécharger la sauvegarde Excel</button></section>`:''}
- <section class="card pink"><h3>Compte</h3><p class="small">Connecté : <b>${esc(me()?.nom||'')}</b> (${esc(me()?.tel||'')}). Les données sont enregistrées en ligne et partagées avec toute l'équipe en direct.</p><p class="small muted">Version 2.1 — 18 décembre 2026</p><button data-act="logout">Se déconnecter</button></section></div>`;
+ <section class="card pink"><h3>Compte</h3><p class="small">Connecté : <b>${esc(me()?.nom||'')}</b> (${esc(me()?.tel||'')}). Les données sont enregistrées en ligne et partagées avec toute l'équipe en direct.</p><p class="small muted">Version 2.2 — 18 décembre 2026</p><button data-act="logout">Se déconnecter</button></section></div>`;
 }
 function openMembre(){
  let cc='243';try{cc=localStorage.getItem('agence_ms_cc')||'243'}catch(e){}
@@ -1382,6 +1433,20 @@ document.addEventListener('click',e=>{
   case'dsend':{const b=B(),x=(b.docs||[]).slice(-1)[0];if(!x)return;const w=window.open('','_blank');docUrl(x.path).then(u=>{const m=`Bonjour ${b.client}, voici votre billet ${b.trajet}${b.pnr?' (PNR '+b.pnr+')':''}${b.depart?', départ le '+fmtDT(b.depart):''} :\n${u}\nTéléchargez-le, le lien est valable 7 jours. Bon voyage ! — ${S.agence.nom}`;const l=wa(b.tel,m);if(w)w.location=l;else location.href=l;log(`Billet envoyé au client — ${b.client}, ${b.trajet}`);save()}).catch(e=>{if(w)w.close();toast('Envoi impossible : '+e.message)});return}
   case'ccopy':copy(clientsAll().filter(c=>c.tel).map(c=>`${c.nom} : ${c.tel}`).join('\n'));return;
   case'ag':S.ag=a.dataset.f;break;
+  case'pf':S.pf=a.dataset.f;break;
+  case'pnew':openProspect();return;
+  case'pedit2':openProspect((S.prospects||[]).find(x=>x.id===id));return;
+  case'pcont':{const p=(S.prospects||[]).find(x=>x.id===id);p.dernier=today();p.relance=addD(2);if(p.statut==='nouveau')p.statut='contacte';log(`Prospect contacté : ${p.nom}`);break}
+  case'pdev':{const p=(S.prospects||[]).find(x=>x.id===id);openDlg('Devis pour '+p.nom,`<label for="dv-m">Montant du devis ($)</label><input id="dv-m" type="number" min="0" step="0.01" value="${esc(p.devisMt||'')}"><p class="small muted">Le message WhatsApp précisera « sous réserve de disponibilité ».</p>`,'Enregistrer',()=>{p.devisMt=num(val('dv-m'));p.statut='devis';p.devisDate=today();p.dernier=today();p.relance=addD(2);log(`Devis envoyé : ${p.nom}, ${money(p.devisMt)}`)});return}
+  case'pwin':{const p=(S.prospects||[]).find(x=>x.id===id);p.statut='client';p.clientDate=today();log(`Prospect devenu client : ${p.nom}`);save();
+   if(/visa/i.test(p.service)&&!/billet/i.test(p.service)){S.view='services';S.sv='visa';render();openVisa();setTimeout(()=>{const a=dform.querySelector('#v-cl'),b=dform.querySelector('#v-tl'),c=dform.querySelector('#v-py');if(a)a.value=p.nom;if(b)b.value=p.tel||'';if(c)c.value=p.destination||''},30);return}
+   if(/billet/i.test(p.service)){S.view='billets';render();openBillet(null,{client:p.nom,tel:p.tel||''});return}
+   S.view='services';S.sv='jour';render();openService();setTimeout(()=>{const a=dform.querySelector('#s-client'),b=dform.querySelector('#s-tel');if(a)a.value=p.nom;if(b)b.value=p.tel||''},30);return}
+  case'visnew':openDlg('Nouvelle visite',`<label for="vi-e">Entreprise visitée</label><input id="vi-e" required><div class="f2"><div><label for="vi-c">Personne rencontrée</label><input id="vi-c"></div><div><label for="vi-t">Téléphone</label><input id="vi-t" type="tel" inputmode="tel"></div></div><label for="vi-r">Résultat</label><input id="vi-r" placeholder="Ex. intéressé par les billets du personnel"><label class="ck"><input type="checkbox" id="vi-p" checked> Ajouter aussi comme prospect</label>`,'Enregistrer',()=>{const e=val('vi-e').trim();if(!e){toast("Nom de l'entreprise obligatoire");return false}
+   S.visites=S.visites||[];S.visites.push({id:uid(),date:today(),heure:hm(),entreprise:e,contact:val('vi-c').trim(),tel:val('vi-t').trim(),resultat:val('vi-r').trim(),par:S.me});
+   if(dform.querySelector('#vi-p').checked){S.prospects=S.prospects||[];S.prospects.push({id:uid(),date:today(),type:'Entreprise',nom:val('vi-c').trim()||e,entreprise:e,tel:val('vi-t').trim(),service:'Billet',destination:'',source:'Visite en entreprise',statut:'contacte',dernier:today(),relance:addD(2),action:'',comment:val('vi-r').trim(),agentId:S.me})}
+   log(`Visite d'entreprise : ${e}`)});return;
+  case'objedit':{const o=OBJ();openDlg('Objectifs de la semaine',`<div class="f2">${[['prospects','Prospects contactés'],['visites','Entreprises visitées'],['devis','Devis envoyés'],['billets','Billets vendus'],['visas','Dossiers visa'],['conv','Conversion des devis (%)']].map(([k,t])=>`<div><label for="ob-${k}">${t}</label><input id="ob-${k}" type="number" min="0" value="${esc(o[k])}"></div>`).join('')}</div>`,'Enregistrer',()=>{const n={};['prospects','visites','devis','billets','visas','conv'].forEach(k=>n[k]=num(val('ob-'+k)));S.agence.objectifs=n;log('Objectifs de la semaine modifiés')});return}
   case'pedit':{const m=S.membres.find(x=>x.id===id),mo=D().slice(0,7),p=paieCalc(m,mo);openDlg('Paie de '+m.nom,`<div class="f2"><div><label for="q-s">Salaire de base ($)</label><input id="q-s" type="number" min="0" step="0.01" value="${esc(p.sal||'')}"></div><div><label for="q-p">Prime ($)</label><input id="q-p" type="number" min="0" step="0.01" value="${esc(p.rec.prime??'')}"></div><div><label for="q-a">Avance déjà donnée ($)</label><input id="q-a" type="number" min="0" step="0.01" value="${esc(p.rec.avance??'')}"></div><div><label for="q-r">Retenue ($)</label><input id="q-r" type="number" min="0" step="0.01" value="${esc(p.rec.retenue??'')}"></div></div><label for="q-n">Note</label><input id="q-n" value="${esc(p.rec.note||'')}" placeholder="Ex. prime pour objectif atteint"><label class="ck"><input type="checkbox" id="q-def" checked> Garder ce salaire pour les prochains mois</label>`,'Enregistrer',()=>{const r=paieRec(m,mo),sal=num(val('q-s'));r.salaire=sal;r.prime=num(val('q-p'));r.avance=num(val('q-a'));r.retenue=num(val('q-r'));r.note=val('q-n').trim();if(dform.querySelector('#q-def').checked&&sal!==num(m.salaire)){m.salaire=sal;sb.from('membres').update({salaire:sal}).eq('id',m.id).then(()=>{})}log(`Paie de ${m.nom} modifiée`)});return}
   case'pval':{const m=S.membres.find(x=>x.id===id),mo=D().slice(0,7),r=paieRec(m,mo),p=paieCalc(m,mo);if(r.salaire==null)r.salaire=p.sal;r.statut='valide';r.valPar=S.me;r.valLe=today();log(`Paie validée : ${m.nom}, ${money(p.net)}`);break}
   case'ppay':{const m=S.membres.find(x=>x.id===id),mo=D().slice(0,7);openDlg('Paiement de '+m.nom,`<p>Net à payer : <b>${money(paieCalc(m,mo).net)}</b></p><label for="q-m">Payé en</label><select id="q-m">${MODES.map(x=>`<option>${x}</option>`).join('')}</select><label class="ck"><input type="checkbox" id="q-dep" checked> Ajouter aux dépenses du mois (catégorie Salaires)</label>`,'Confirmer le paiement',()=>{const r=paieRec(m,mo),p=paieCalc(m,mo);r.statut='paye';r.datePaye=today();r.mode=val('q-m');r.montantPaye=p.net;
