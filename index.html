@@ -9,7 +9,8 @@
 <meta name="apple-mobile-web-app-title" content="Agence">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
-<link rel="icon" href="icon-192.png">
+<link rel="icon" type="image/png" sizes="64x64" href="favicon-64.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
 <title>Basilua gestion d'une agence multiservices</title>
 <meta name="description" content="Application de gestion pour agence multiservices : billets d'avion vendus par partenaires ou systèmes propres, visas, Mobile Money et autres services. Chaque travailleur pointe son arrivée, ses sorties et son départ, fait ses tâches et envoie son rapport du jour ; le propriétaire suit la journée en direct à distance. Barre d'onglets flottante, fenêtres qui montent du bas, couleur sarcelle.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -44,7 +45,7 @@ html.glass .top{background:rgba(var(--b),.84);backdrop-filter:blur(22px) saturat
 .who .av{background:#fff;color:#0F766E}
 </style>
 <header class="top"><div class="in">
-  <div class="logo" id="hd-logo" aria-hidden="true">B</div>
+  <div class="logo" id="hd-logo" aria-hidden="true"><img src="icon-192.png" alt=""></div>
   <div class="tt"><h1 id="ag-name">Agence</h1><p>Basilua gestion d'une agence multiservices</p></div>
   <button type="button" class="who" data-act="who" hidden aria-label="Changer de compte"><span class="av" id="who-av"></span><span id="who-n"></span></button>
 </div></header>
@@ -239,6 +240,7 @@ html.glass #inst{background:var(--gl2);backdrop-filter:blur(26px) saturate(1.7);
 #inst .ih{display:flex;gap:12px;align-items:center}#inst .ih img{width:52px;height:52px;border-radius:13px}
 #inst ol{margin:10px 0 0;padding-left:20px;font-size:14px;line-height:1.6}
 @media (prefers-reduced-motion:reduce){#inst{animation:none}}
+.applogo{width:96px;height:96px;border-radius:24px;box-shadow:0 10px 30px rgba(15,118,110,.25);display:block;margin:0 auto 10px;animation:instup .5s ease}
 h3.rsg{font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mu);margin:18px 6px 6px;font-weight:600}
 .rsl{background:var(--card);border-radius:18px;overflow:hidden}
 html.glass .rsl{background:var(--gl);backdrop-filter:blur(22px) saturate(1.6);-webkit-backdrop-filter:blur(22px) saturate(1.6);border:.5px solid var(--glb);box-shadow:var(--gls)}
@@ -513,10 +515,10 @@ const CC=CCG.flatMap(g=>g[1]).map(([v,n])=>[v,`${n} (+${v})`]);
 const ccOpts=sel=>{let d=false;return CCG.map(([g,l])=>`<optgroup label="${g}">${l.map(([v,n])=>{const k=v===sel&&!d;if(k)d=true;return`<option value="${v}" ${k?'selected':''}>${n} (+${v})</option>`}).join('')}</optgroup>`).join('')};
 const phoneDigits=(cc,n)=>{const t=String(n||'').trim();if(/^(\+|00)/.test(t))return t.replace(/\D/g,'').replace(/^00/,'');return cc+t.replace(/\D/g,'').replace(/^0+/,'')};
 function showLogin(msg='',mode='login'){
- $('#nav').hidden=true;$('#fab').hidden=true;$('.who').hidden=true;$('#ag-name').textContent='Basilua';$('#hd-logo').textContent='B';
+ $('#nav').hidden=true;$('#fab').hidden=true;$('.who').hidden=true;$('#ag-name').textContent='Basilua';$('#hd-logo').innerHTML='<img src="icon-192.png" alt="">';
  let cc='243';try{cc=localStorage.getItem('agence_ms_cc')||'243'}catch(e){}
  const su=mode==='signup';
- $('#main').innerHTML=`<div style="max-width:460px;margin:4vh auto 0"><h2 class="lt">${su?'Créer mon agence':'Connexion'}</h2>
+ $('#main').innerHTML=`<div style="max-width:460px;margin:4vh auto 0"><div style="text-align:center;margin-bottom:6px"><img src="icon-512.png" alt="Basilua" class="applogo"><div class="small muted" style="font-weight:600">Basilua · Gestion d'agence multiservices</div></div><h2 class="lt">${su?'Créer mon agence':'Connexion'}</h2>
  <div class="seg" role="group" aria-label="Mode" style="margin-bottom:14px"><button type="button" class="${su?'':'pri'}" data-act="amode" data-f="login">Se connecter</button><button type="button" class="${su?'pri':''}" data-act="amode" data-f="signup">Créer mon agence</button></div>
  <form id="auth" class="card" novalidate>
  ${su?`<label class="small" for="u-nom" style="font-weight:650">Votre nom complet</label><input id="u-nom" autocomplete="name" required>
@@ -574,7 +576,7 @@ const svcGain=s=>s.typeId==='mm'?0:num(s.prix)-num(s.cout);
 const cdf=n=>Math.round(num(n)*num(S.agence.taux)).toLocaleString('fr-FR')+' CDF';
 const facTot=f=>f.lignes.reduce((a,l)=>a+num(l.qte)*num(l.pu),0);
 const MODES=()=>(S&&S.agence&&S.agence.modes&&S.agence.modes.length)?S.agence.modes:MODES0;
-const lgHTML=(cls)=>S.agence.logo?`<img src="${esc(S.agence.logo)}" alt="">`:esc(ini(S.agence.nom).slice(0,1));
+const lgHTML=(cls)=>S.agence.logo?`<img src="${esc(S.agence.logo)}" alt="">`:cls==='inv'?esc(ini(S.agence.nom).slice(0,1)):'<img src="icon-192.png" alt="">';
 function facBillet(b){const ex=S.factures.find(f=>f.ref==='b:'+b.id);if(ex)return Promise.resolve(ex);
  return newFacture({client:b.client,tel:b.tel,lignes:[{lib:`Billet ${b.trajet}${b.compagnie?' '+b.compagnie:''}${b.pnr?', PNR '+b.pnr:''}${b.vol?', vol '+b.vol:''}`,qte:1,pu:total(b)}],paye:num(b.paye),mode:b.mode||'Cash',chqNum:b.chqNum,chqBanque:b.chqBanque,ref:'b:'+b.id})}
 function facService(x){const ex=S.factures.find(f=>f.ref==='s:'+x.id);if(ex)return Promise.resolve(ex);
@@ -583,7 +585,7 @@ const autoFac=()=>S.agence.autoFac!==false;
 async function newFacture(o){const{data:n,error}=await sb.rpc('next_facture_num',{a:AID});if(error){toast('Facture impossible sans réseau, réessayez.');throw error}
  const f={id:uid(),num:'FAC-'+today().slice(0,4)+'-'+String(n).padStart(4,'0'),date:today(),heure:hm(),taux:num(S.agence.taux),par:S.me,...o};S.factures.push(f);log(`Facture ${f.num} — ${f.client}, ${money(facTot(f))}`);save();return f}
 function invHTML(f){const A=S.agence,t=facTot(f),r=t-num(f.paye);
- return`<div class="inv"><div class="row sp wrap" style="align-items:flex-start"><div class="row"><div class="lgi">${lgHTML()}</div><div><b style="font-size:17px">${esc(A.nom)}</b><div style="color:#6b7280;font-size:13px">${esc(A.adresse)}${A.tel?' · '+esc(A.tel):''}${A.email?'<br>'+esc(A.email):''}</div></div></div><div style="text-align:right;margin-left:auto"><b style="font-size:20px;letter-spacing:-.02em">FACTURE</b><div>${esc(f.num)}</div><div style="color:#6b7280">${esc(dShort(f.date))} ${esc(f.date.slice(0,4))}</div></div></div>
+ return`<div class="inv"><div class="row sp wrap" style="align-items:flex-start"><div class="row"><div class="lgi">${lgHTML('inv')}</div><div><b style="font-size:17px">${esc(A.nom)}</b><div style="color:#6b7280;font-size:13px">${esc(A.adresse)}${A.tel?' · '+esc(A.tel):''}${A.email?'<br>'+esc(A.email):''}</div></div></div><div style="text-align:right;margin-left:auto"><b style="font-size:20px;letter-spacing:-.02em">FACTURE</b><div>${esc(f.num)}</div><div style="color:#6b7280">${esc(dShort(f.date))} ${esc(f.date.slice(0,4))}</div></div></div>
  <p style="margin:14px 0 6px"><span style="color:#6b7280">Client :</span> <b>${esc(f.client)}</b>${f.tel?' · '+esc(f.tel):''}</p>
  <div class="scroll"><table><thead><tr><th>Désignation</th><th>Qté</th><th>Prix unit.</th><th>Total</th></tr></thead><tbody>${f.lignes.map(l=>`<tr><td>${esc(l.lib)}</td><td>${esc(l.qte)}</td><td>${money(l.pu)}</td><td>${money(num(l.qte)*num(l.pu))}</td></tr>`).join('')}</tbody></table></div>
  <div class="tot"><span>Total</span><b>${money(t)}</b><span style="color:#6b7280">Soit, au taux de 1 $ = ${num(f.taux).toLocaleString('fr-FR')} CDF</span><b>${Math.round(t*num(f.taux)).toLocaleString('fr-FR')} CDF</b><span>Payé (${esc(f.mode||'—')}${f.mode==='Chèque'?` n° ${esc(f.chqNum||'—')}, ${esc(f.chqBanque||'')}`:''})</span><b>${money(f.paye)}</b><span>${r>0?'Reste à payer':'Statut'}</span><b style="color:${r>0?'#dc2626':'#15803d'}">${r>0?money(r):'Payée'}</b></div>
@@ -1286,7 +1288,7 @@ function paieHTML(mo){
 function paieRec(m,mo){S.paies=S.paies||[];const id='p-'+mo+'-'+m.id;let r=S.paies.find(x=>x.id===id);if(!r){r={id,mo,pid:m.id,statut:''};S.paies.push(r)}return r}
 function ficheHTML(m,mo,p){const A=S.agence,mn=parseD(mo+'-01').toLocaleDateString('fr-FR',{month:'long',year:'numeric'});
  const rows=[['Salaire de base',p.sal]].concat(p.comApp?[['Commissions apporteur',p.comApp]]:[]).concat(p.comVente?[['Commissions sur ventes',p.comVente]]:[]).concat(num(p.rec.prime)?[['Prime',num(p.rec.prime)]]:[]).concat(num(p.rec.avance)?[['Avance déjà reçue',-num(p.rec.avance)]]:[]).concat(num(p.rec.retenue)?[['Retenue',-num(p.rec.retenue)]]:[]);
- return`<div class="inv"><div class="row sp wrap" style="align-items:flex-start"><div class="row"><div class="lgi">${lgHTML()}</div><div><b style="font-size:17px">${esc(A.nom)}</b><div style="color:#6b7280;font-size:13px">${esc(A.adresse||'')}</div></div></div><div style="text-align:right;margin-left:auto"><b style="font-size:19px">FICHE DE PAIE</b><div>${esc(mn)}</div></div></div>
+ return`<div class="inv"><div class="row sp wrap" style="align-items:flex-start"><div class="row"><div class="lgi">${lgHTML('inv')}</div><div><b style="font-size:17px">${esc(A.nom)}</b><div style="color:#6b7280;font-size:13px">${esc(A.adresse||'')}</div></div></div><div style="text-align:right;margin-left:auto"><b style="font-size:19px">FICHE DE PAIE</b><div>${esc(mn)}</div></div></div>
  <p style="margin:14px 0 6px"><b>${esc(m.nom)}</b> · ${esc(m.roles.map(r=>ROLES[r]||r).join(' + '))}${m.tel?' · '+esc(m.tel):''}</p>
  <p style="color:#6b7280;font-size:13px;margin:0 0 8px">Présence ${p.jours}/${p.ouvr} jours · ${p.retards} retard(s) · ${p.rap} rapport(s) · tâches ${p.tf}/${p.tk}${p.ventes?' · '+p.ventes+' billet(s)':''}</p>
  <table><tbody>${rows.map(([l,v])=>`<tr><td>${esc(l)}</td><td style="text-align:right;white-space:nowrap">${v<0?'−'+money(-v):money(v)}</td></tr>`).join('')}</tbody></table>
@@ -1587,7 +1589,7 @@ function vReglages(){
  ${g('Application',[['notif','Notifications et sécurité',(ns==='granted'?'Notifications activées':'Notifications pas activées')+(hasPin()?' · code PIN':''),'bell'],['modules','Modules','Sous-location, factures automatiques','reglages'],['look','Apparence','Effets visuels','reglages'],['backup','Sauvegarde','Fichier Excel','factures']])}
  ${isStandalone()?'':`<button class="rsrow" style="margin-top:14px;border-radius:18px;background:var(--card)" data-act="instopen"><span class="rsi"><img src="icon-192.png" alt="" style="width:32px;height:32px;border-radius:9px"></span><span class="rst"><b>Installer l'application</b><small>Sur l'écran d'accueil du téléphone ou de l'ordinateur</small></span><span class="rsc">›</span></button>`}
  ${g('Compte',[['abo','Abonnement',aboOf(S.abo).txt,'argent'],['compte','Mon compte',me()?.nom||'','clients']].filter(r=>r[0]!=='abo'||!S.isSuper))}
- </div><p class="small muted" style="text-align:center;margin-top:18px">Version 3.0 — 18 décembre 2026</p>`;
+ </div><p class="small muted" style="text-align:center;margin-top:18px">Version 3.1 — 18 décembre 2026</p>`;
 }
 function svcCfgHTML(){const L=S.typesServices.filter(t=>!t.off);return`<section class="card"><div class="row sp wrap"><h3>Nos services</h3><button class="pri" data-act="tsnew">+ Nouveau service</button></div><ul class="list">${L.map(t=>`<li class="row sp wrap"><div><b>${esc(t.nom)}</b><div class="small muted">${t.mm?'Mobile Money : dépôts et retraits':`Prix client ${t.prix!=null?money(t.prix):'—'} · coût ${t.cout!=null?money(t.cout):'—'}`}</div></div><div class="row"><button class="ghost" style="min-height:38px" data-act="tsedit" data-id="${esc(t.id)}">Modifier</button></div></li>`).join('')}</ul></section>`}
 function partCfgHTML(){const P=S.partenaires.filter(p=>!p.off),Y=S.systemes.filter(p=>!p.off);
