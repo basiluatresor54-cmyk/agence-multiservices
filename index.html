@@ -212,6 +212,12 @@ dialog::backdrop{animation:fadebd .25s ease}
 .onb .dot.on{background:var(--brand);border-color:var(--brand);color:#fff}
 .onb .dot svg.i{width:15px;height:15px;stroke-width:3}
 .cta{display:grid;justify-items:center;gap:12px}
+.daybar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:-4px 0 16px}
+.daybar .dnav{width:44px;padding:0;display:grid;place-items:center;border-radius:14px}
+.dpick{position:relative;display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 14px;border-radius:14px;background:var(--card);border:1px solid var(--ln);font-weight:650;font-size:15px;cursor:pointer;color:var(--bt)}
+html.glass .dpick{background:var(--gl2);border-color:var(--glb)}
+.dpick span{color:var(--ink);text-transform:capitalize}
+.dpick input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer;min-height:0;padding:0;border:0}
 #toast{position:fixed;left:50%;top:calc(12px + env(safe-area-inset-top));transform:translate(-50%,-20px);background:var(--gl2);color:var(--ink);border:1px solid var(--glb);padding:12px 18px;border-radius:18px;box-shadow:0 10px 30px rgba(0,0,0,.18);opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;z-index:60;max-width:90vw;font-weight:600;font-size:15px}
 #toast.on{opacity:1;transform:translate(-50%,0)}
 </style>
@@ -331,6 +337,15 @@ let S=null,AID=null,snap={},pendingRender=false,syncT=null,syncing=false,chan=nu
 const prefs=()=>{try{return JSON.parse(localStorage.getItem(PREF)||'{}')}catch(e){return{}}};
 const settingsObj=()=>({agence:S.agence,partenaires:S.partenaires,systemes:S.systemes,typesServices:S.typesServices});
 const isAdm=()=>has('gerant')||has('proprietaire');
+const D=()=>S.day||today();
+function dayBar(){const d=D(),t=today();return`<div class="daybar"><button type="button" class="dnav" data-act="dprev" aria-label="Jour précédent"><svg class="i" viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg></button><label class="dpick"><svg class="i" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg><span>${d===t?"Aujourd'hui · ":''}${esc(dLong(d))}</span><input type="date" id="dpick" value="${d}" max="${t}" aria-label="Choisir une date"></label><button type="button" class="dnav" data-act="dnext" ${d>=t?'disabled':''} aria-label="Jour suivant"><svg class="i" viewBox="0 0 24 24"><path d="M9 18l6-6-6-6"/></svg></button>${d!==t?`<button type="button" class="pri" data-act="dtoday">Aujourd'hui</button>`:''}</div>`}
+const loadedDays=new Set();
+async function loadDay(d){if(loadedDays.has(d)||!sb||!AID)return;loadedDays.add(d);
+ const cut=new Date(Date.now()-59*864e5);if(parseD(d)>=cut)return;
+ const{data,error}=await sb.from('records').select('id,kind,data').eq('agence_id',AID).in('kind',['tache','presence','cloture','fil']).eq('data->>date',d);
+ if(error){loadedDays.delete(d);return}
+ for(const r of data){const arr=S[KINDS[r.kind]];if(!arr.some(x=>x.id===r.id)){arr.push(r.data);snap[r.kind+':'+r.id]=JSON.stringify(r.data)}}
+ later()}
 const PRIX=()=>num(S.cfg?.prix??5)||5;
 function aboOf(a){const now=Date.now(),e=a.essai_fin?Date.parse(a.essai_fin):0,f=a.abo_fin?Date.parse(a.abo_fin):0,fin=Math.max(e,f),j=Math.ceil((fin-now)/864e5);
  if(a.bloque)return{k:'bloque',fin,j,txt:'Bloqué'};
@@ -507,7 +522,7 @@ function statusOf(pid,d=today()){
  const last=ev[ev.length-1],arr=ev.find(e=>e.type==='arrivee');
  const lateArr=arr?Math.max(0,mins(arr.heure)-mins(S.agence.ouverture)):0;
  const base={arr,lateArr:lateArr>10?lateArr:0};
- if(!last)return{...base,k:'absent',txt:'Pas encore arrivé'};
+ if(!last)return{...base,k:'absent',txt:d===today()?'Pas encore arrivé':'Pas de pointage ce jour'};
  if(last.type==='sortie')return{...base,k:'sortie',ev:last,txt:`En sortie depuis ${last.heure} : ${last.motif} — ${last.lieu}`,late:d===today()&&last.retourPrevu&&hm()>last.retourPrevu};
  if(last.type==='depart')return{...base,k:'parti',txt:`Parti à ${last.heure}`};
  return{...base,k:'bureau',txt:'Au bureau'};
@@ -545,7 +560,7 @@ const IC={
 const ico=k=>`<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${IC[k]}</svg>`;
 const ini=n=>String(n||'?').split(/\s+/).map(w=>w[0]).join('').slice(0,2).toUpperCase();
 function navFor(){let v=navFor0();if(S.isSuper)v.splice(1,0,'admin');return v}
-const svcSeg=()=>S.agence.modLoc===false?'':`<div class="tools"><div class="seg" role="group" aria-label="Services">${[['jour','Ventes du jour'],['loc','Sous-location']].map(([k,t])=>`<button class="${(S.sv||'jour')===k?'pri':''}" data-act="sv" data-f="${k}" aria-pressed="${(S.sv||'jour')===k}">${t}</button>`).join('')}</div></div>`;
+const svcSeg=()=>S.agence.modLoc===false?'':`<div class="tools"><div class="seg" role="group" aria-label="Services">${[['jour','Ventes'],['loc','Sous-location']].map(([k,t])=>`<button class="${(S.sv||'jour')===k?'pri':''}" data-act="sv" data-f="${k}" aria-pressed="${(S.sv||'jour')===k}">${t}</button>`).join('')}</div></div>`;
 function navFor0(){
  if(isOwn())return['jour','rapports','billets','factures','partenaires','services','taches','reglages'];
  if(has('gerant'))return['jour','billets','services','factures','taches','partenaires','rapports','reglages'];
@@ -570,7 +585,8 @@ function renderTop(){
 }
 function render(){if(!S)return;pendingRender=false;$('.who').hidden=false;applyFx();
  const ab=aboOf(S.abo);if(!S.isSuper&&(ab.k==='expire'||ab.k==='bloque')){$('#nav').hidden=true;$('#fab').hidden=true;$('#ag-name').textContent=S.agence.nom;$('#who-n').textContent=me()?.nom||'';$('#who-av').textContent=ini(me()?.nom);$('#main').innerHTML=lockHTML(ab);lastV='';return}
- $('#nav').hidden=false;if(ensureTasks(S,today()))save();renderTop();const m=$('#main');m.innerHTML=({admin:vAdmin,locataires:vLoc,jour:vJour,billets:vBillets,services:vServices,factures:vFactures,partenaires:vPart,taches:vTaches,rapports:vRapports,reglages:vReglages})[S.view]();if(S.view!==lastV){m.style.animation='none';void m.offsetWidth;m.style.animation='';lastV=S.view;
+ $('#nav').hidden=false;if(ensureTasks(S,today()))save();renderTop();const m=$('#main');m.innerHTML=({admin:vAdmin,locataires:vLoc,jour:vJour,billets:vBillets,services:vServices,factures:vFactures,partenaires:vPart,taches:vTaches,rapports:vRapports,reglages:vReglages})[S.view]();
+ if(!['admin','reglages'].includes(S.view))m.innerHTML=m.innerHTML.replace(/(<h2 class="lt">[\s\S]*?<\/h2>)/,'$1'+dayBar());if(S.view!==lastV){m.style.animation='none';void m.offsetWidth;m.style.animation='';lastV=S.view;
  m.classList.remove('anim');void m.offsetWidth;m.classList.add('anim');
  let i=0;m.querySelectorAll('.cover,.card,.kpis>div,.bil,.empty').forEach(e=>{if(i<14)e.style.setProperty('--i',i++)});
  if(!matchMedia('(prefers-reduced-motion: reduce)').matches)m.querySelectorAll('.kpis b').forEach(countUp);
@@ -592,9 +608,11 @@ function onbHTML(){
  return`<section class="card pink onb"><div class="row sp wrap"><h3>Bien démarrer votre agence</h3><span class="chip">${d}/${it.length}</span></div><ul class="list">${it.map(([ok,t])=>`<li><span class="dot ${ok?'on':''}"><svg class="i" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span><span style="flex:1">${ok?`<s class="muted">${t}</s>`:t}</span></li>`).join('')}</ul><div class="acts"><button class="pri" data-view="reglages">Ouvrir les réglages</button><button class="ghost" data-act="onboff">Masquer</button></div></section>`;
 }
 function vJour(){
- let h=coverHTML()+aboBanner()+onbHTML()+`<p class="sub">${esc(dLong(today()))}</p><h2 class="lt">${isOwn()?'Votre agence en direct':"Aujourd'hui"}</h2>`;
- if(!isOwn())h+=workerBlock();
+ const past=D()!==today();
+ let h=(past?'':coverHTML()+aboBanner()+onbHTML())+`<h2 class="lt">${past?'Journée passée':"Aujourd'hui"}</h2>`;
+ if(!past)h+=workerBlock();
  if(sup())h+=supBlock();
+ else if(past){const r=rapport(S.me,D());h+=`<section class="card"><h3>Ma journée</h3><pre class="rep">${esc(r.txt)}</pre></section>`}
  return h;
 }
 function workerBlock(){
@@ -620,17 +638,17 @@ function rappelList(pid){
  ${b.rappel?`<span class="chip ok">Rappelé par ${esc(nameOf(b.rappelPar))}</span>`:`<div class="row wrap"><a class="btn" href="${esc(wa(b.tel,msgRappel(b)))}" target="_blank" rel="noopener">${ico('wa')}WhatsApp</a>${isOwn()?'':`<button data-act="rappele" data-id="${b.id}">Rappelé</button>`}</div>`}</div></li>`).join('')}</ul>`;
 }
 function supBlock(){
- const T=today(),em=emisLe(T),sv=S.services.filter(s=>s.date===T);
+ const T=D(),em=emisLe(T),sv=S.services.filter(s=>s.date===T);
  const du=S.partenaires.reduce((a,p)=>a+duPart(p.id).reduce((x,b)=>x+num(b.tarif),0),0);
  const g=em.reduce((a,b)=>a+gain(b),0)+sv.reduce((a,s)=>a+svcGain(s),0);
  const enc=em.reduce((a,b)=>a+num(b.paye),0)+sv.filter(s=>s.typeId!=='mm').reduce((a,s)=>a+num(s.prix),0);
  const fil=S.fil.filter(f=>f.date===T).sort((a,b)=>b.heure.localeCompare(a.heure));
- const al=alerts();
- let h=`${isOwn()?'':'<h2 style="margin-top:22px">Suivi de l\'agence en direct</h2>'}
- <div class="kpis"><div><b>${em.length}</b><span>billets émis aujourd'hui</span></div><div><b>${sv.length}</b><span>services aujourd'hui</span></div><div><b>${money(enc)}</b><span>encaissé (billets + services)</span></div><div><b>${money(g)}</b><span>gain de l'agence</span></div><div><b>${money(du)}</b><span>à rendre aux partenaires</span></div></div>`;
+ const al=T===today()?alerts():[];
+ let h=`<h2 style="margin-top:22px">${T===today()?"Suivi de l'agence en direct":"L'agence ce jour-là"}</h2>
+ <div class="kpis"><div><b>${em.length}</b><span>billets émis ${T===today()?"aujourd'hui":'ce jour'}</span></div><div><b>${sv.length}</b><span>services ${T===today()?"aujourd'hui":'ce jour'}</span></div><div><b>${money(enc)}</b><span>encaissé (billets + services)</span></div><div><b>${money(g)}</b><span>gain de l'agence</span></div><div><b>${money(du)}</b><span>à rendre aux partenaires</span></div></div>`;
  if(al.length)h+=`<section class="card" style="border:2px solid var(--bad)"><h3>À surveiller</h3><ul class="list">${al.map(a=>`<li class="small">${a}</li>`).join('')}</ul></section>`;
- h+=`<div class="grid"><section class="card pink"><h3>Qui est où maintenant</h3><ul class="list">${staff().map(m=>{const s=statusOf(m.id);
-  const chip=s.k==='bureau'?'<span class="chip ok">Au bureau</span>':s.k==='sortie'?`<span class="chip ${s.late?'bad':'warn'}">${s.late?'Sortie en retard':'En sortie'}</span>`:s.k==='parti'?'<span class="chip">Parti</span>':'<span class="chip">Pas arrivé</span>';
+ h+=`<div class="grid"><section class="card pink"><div class="row sp wrap"><h3>${T===today()?'Qui est où maintenant':'Présence ce jour-là'}</h3>${isAdm()&&T===today()?'<button class="ghost" style="min-height:36px" data-act="madd">+ Employé</button>':''}</div><ul class="list">${staff().map(m=>{const s=statusOf(m.id,T);
+  const chip=s.k==='bureau'?'<span class="chip ok">Au bureau</span>':s.k==='sortie'?`<span class="chip ${s.late?'bad':'warn'}">${s.late?'Sortie en retard':'En sortie'}</span>`:s.k==='parti'?'<span class="chip">Parti</span>':`<span class="chip">${T===today()?'Pas arrivé':'Absent'}</span>`;
   const ac=s.k==='bureau'?'ok':s.k==='sortie'?(s.late?'bad':'warn'):'';
   return`<li class="person"><span class="av ${ac}">${esc(ini(m.nom))}</span><div style="flex:1"><div class="row sp wrap"><b>${esc(m.nom)}</b>${chip}</div><div class="small muted">${esc(s.txt)}${s.ev?.retourPrevu?` · retour prévu ${esc(s.ev.retourPrevu)}`:''}${s.arr?` · arrivé ${esc(s.arr.heure)}`:''}${s.lateArr?` (${s.lateArr} min de retard)`:''}</div></div></li>`}).join('')}</ul></section>
  <section class="card"><h3>Fil de la journée</h3><ul class="list fil">${fil.map(f=>`<li><time>${esc(f.heure)}</time><span><b>${esc(nameOf(f.pid))}</b> — ${esc(f.txt)}</span></li>`).join('')||'<li class="muted">Rien pour le moment</li>'}</ul></section></div>
@@ -660,9 +678,9 @@ function taskLi(t){
  ${can&&t.pid==='equipe'&&t.statut!=='encours'?`<button class="ghost" data-act="tprend" data-id="${t.id}">Je m'en occupe</button>`:''}</li>`;
 }
 function vTaches(){
- const T=today(),ts=S.taches.filter(t=>t.date===T);
- let h=`<p class="sub">${esc(dLong(T))}</p><h2 class="lt">Tâches</h2>`;
- if(sup())h+=`<section class="card"><h3>Ajouter une tâche</h3><div class="f2"><div><label for="t-titre">Tâche</label><input id="t-titre" placeholder="Ex. Appeler la banque BCDC pour le devis"></div><div><label for="t-qui">Pour</label><select id="t-qui"><option value="equipe">Toute l'équipe</option>${S.membres.filter(m=>m.actif!==false).map(m=>`<option value="${esc(m.id)}">${esc(m.nom)}</option>`).join('')}</select></div></div><button class="pri" style="margin-top:10px" data-act="tadd">Ajouter</button></section>`;
+ const T=D(),ts=S.taches.filter(t=>t.date===T);
+ let h=`<h2 class="lt">Tâches</h2>`;
+ if(sup()&&T===today())h+=`<section class="card"><h3>Ajouter une tâche</h3><div class="f2"><div><label for="t-titre">Tâche</label><input id="t-titre" placeholder="Ex. Appeler la banque BCDC pour le devis"></div><div><label for="t-qui">Pour</label><select id="t-qui"><option value="equipe">Toute l'équipe</option>${S.membres.filter(m=>m.actif!==false).map(m=>`<option value="${esc(m.id)}">${esc(m.nom)}</option>`).join('')}</select></div></div><button class="pri" style="margin-top:10px" data-act="tadd">Ajouter</button></section>`;
  const groups=[['equipe','Tâches d\'équipe — tout le monde peut les prendre'],...S.membres.filter(m=>m.actif!==false&&(sup()?staff().includes(m)||m.id===S.me:m.id===S.me)).map(m=>[m.id,m.nom])];
  h+=`<div class="grid" style="margin-top:16px">${groups.map(([id,n])=>{const l=ts.filter(t=>t.pid===id);const d=l.filter(t=>t.statut==='fait').length;return`<section class="card"><div class="row sp"><h3>${esc(n)}</h3><span class="chip ${l.length&&d===l.length?'ok':''}">${d}/${l.length}</span></div><ul class="list">${l.map(taskLi).join('')||'<li class="muted">Aucune tâche</li>'}</ul></section>`}).join('')}</div>`;
  return h;
@@ -685,9 +703,10 @@ function vBillets(){
  let l=S.billets.filter(b=>!(has('agent')&&!has('gerant'))||b.agentId===S.me);
  if(S.bf==='cours')l=l.filter(b=>!['emis','annule'].includes(b.statut));
  if(S.bf==='emis')l=l.filter(b=>b.statut==='emis');
+ if(S.bf==='jour')l=l.filter(b=>b.date===D()||b.dateEmis===D());
  if(q)l=l.filter(b=>[b.client,b.tel,b.trajet,b.pnr,b.compagnie].join(' ').toLowerCase().includes(q));
  l=[...l].reverse();
- const f=[['cours','En cours'],['emis','Émis'],['tous','Tous']];
+ const f=[['jour','Ce jour'],['cours','En cours'],['emis','Émis'],['tous','Tous']];
  return`<h2 class="lt">Billets</h2>
  <div class="tools"><div class="seg" role="group" aria-label="Filtrer">${f.map(([k,n])=>`<button class="${S.bf===k?'pri':''}" data-act="bf" data-f="${k}" aria-pressed="${S.bf===k}">${n}</button>`).join('')}</div><input id="b-q" class="search" type="search" placeholder="Chercher client, PNR, trajet" value="${esc(S.bq||'')}" aria-label="Chercher un billet"></div>
  <div class="grid" id="b-list">${l.map(bCard).join('')||`<div class="empty cta"><span>${S.bf==='cours'?'Aucun billet en cours.':'Aucun billet ici.'}</span>${!isOwn()&&(has('agent')||has('gerant'))?`<button class="pri" data-act="bnew">${ico('billets')} Nouveau billet</button>`:''}</div>`}</div>`;
@@ -756,10 +775,10 @@ function openBillet(b0,preset={}){
 /* ---------- SERVICES ---------- */
 function vServices(){
  if(S.sv==='loc'&&S.agence.modLoc!==false)return vLoc();
- const T=today(),l=S.services.filter(s=>s.date===T&&(sup()||s.agentId===S.me)).sort(byH).reverse();
+ const T=D(),l=S.services.filter(s=>s.date===T&&(sup()||s.agentId===S.me)).sort(byH).reverse();
  const mmUSD=l.filter(s=>s.typeId==='mm'&&s.devise==='$'),mmCDF=l.filter(s=>s.typeId==='mm'&&s.devise==='CDF'),oth=l.filter(s=>s.typeId!=='mm');
  const sum=(a,f)=>a.reduce((x,s)=>x+num(s[f]),0);
- return`<p class="sub">${esc(dLong(T))}</p><h2 class="lt">Services</h2>${svcSeg()}
+ return`<h2 class="lt">Services</h2>${svcSeg()}
  <div class="kpis"><div><b>${oth.length}</b><span>services (visa, coworking…)</span></div><div><b>${money(sum(oth,'prix'))}</b><span>encaissé services</span></div><div><b>${money(oth.reduce((a,s)=>a+svcGain(s),0))}</b><span>gain services</span></div><div><b>${money(sum(mmUSD,'commission'))}</b><span>commission Mobile Money en $</span></div><div><b>${money(sum(mmCDF,'commission'),'CDF')}</b><span>commission Mobile Money en CDF</span></div></div>
  <div class="scroll"><table><thead><tr><th>Heure</th><th>Service</th><th>Client</th><th>Montant</th><th>Gain / commission</th><th>Agent</th></tr></thead><tbody>${l.map(s=>`<tr><td>${esc(s.heure)}</td><td>${esc(typeNom(s.typeId))}${s.operation?' · '+esc(s.operation):''}${s.note?`<div class="small muted">${esc(s.note)}</div>`:''}</td><td>${esc(s.client)}${s.tel?`<div><a href="${esc(wa(s.tel,`Bonjour ${s.client}, merci d'avoir choisi ${S.agence.nom}.`))}" target="_blank" rel="noopener">WhatsApp</a></div>`:''}</td><td>${s.typeId==='mm'?money(s.montant,s.devise):money(s.prix)}</td><td><b>${s.typeId==='mm'?money(s.commission,s.devise):money(svcGain(s))}</b></td><td>${esc(nameOf(s.agentId))}${s.typeId!=='mm'&&!isOwn()?`<div><button class="ghost" style="min-height:36px;margin-top:4px" data-act="facs" data-id="${s.id}">Facture</button></div>`:''}${s.mode==='Chèque'?`<div><span class="chip warn">Chèque ${esc(s.chqNum||'')}</span></div>`:''}</td></tr>`).join('')||`<tr><td colspan="6"><div class="empty cta" style="margin:6px 0"><span>Aucun service aujourd'hui.</span>${!isOwn()&&(has('agent')||has('gerant'))?`<button class="pri" data-act="snew">${ico('services')} Nouveau service</button>`:''}</div></td></tr>`}</tbody></table></div>
  <p class="small muted">Les types de services (visa, Mobile Money, coworking…) se créent dans Réglages. Les montants en $ et en CDF ne sont jamais additionnés.</p>`;
@@ -791,9 +810,10 @@ function openService(){
 
 /* ---------- FACTURES ---------- */
 function vFactures(){
- const l=[...S.factures].filter(f=>sup()||f.par===S.me).reverse(),ch=chequeList();
+ let l=[...S.factures].filter(f=>sup()||f.par===S.me).reverse();const ch=chequeList();
+ if(S.ff==='jour')l=l.filter(f=>f.date===D());
  const enc=ch.filter(c=>!c.o.chqOk),encT=enc.reduce((a,c)=>a+c.mt,0);
- return`<h2 class="lt">Factures</h2>
+ return`<h2 class="lt">Factures</h2><div class="tools"><div class="seg" role="group" aria-label="Filtrer">${[['tous','Toutes'],['jour','Ce jour']].map(([k,t])=>`<button class="${(S.ff||'tous')===k?'pri':''}" data-act="ff" data-f="${k}" aria-pressed="${(S.ff||'tous')===k}">${t}</button>`).join('')}</div></div>
  ${sup()||ch.length?`<section class="card pink"><div class="row sp wrap"><h3>Chèques reçus</h3>${enc.length?`<span class="chip warn">${enc.length} à encaisser · ${money(encT)}</span>`:'<span class="chip ok">Tous encaissés</span>'}</div>
  <ul class="list">${ch.map(c=>`<li><div class="row sp wrap"><div><b>${esc(c.client)}</b> · ${money(c.mt)}<div class="small muted">${esc(c.quoi)} · chèque n° ${esc(c.num||'—')} · ${esc(c.banque||'banque ?')} · reçu le ${esc(dShort(c.date))}</div></div>${c.o.chqOk?`<span class="chip ok">Encaissé le ${esc(dShort(c.o.chqOk))}</span>`:has('gerant')?`<button data-act="chqok" data-id="${esc(c.k)}">Encaissé à la banque</button>`:'<span class="chip warn">À encaisser</span>'}</div></li>`).join('')||'<li class="muted small">Aucun paiement par chèque.</li>'}</ul></section>`:''}
  <div class="grid">${l.map(f=>{const t=facTot(f),r=t-num(f.paye);return`<article class="bil"><div class="row sp wrap"><b>${esc(f.num)}</b><span class="chip ${r>0?'bad':'ok'}">${r>0?'Reste '+money(r):'Payée'}</span></div>
@@ -994,9 +1014,9 @@ function synthese(d){
   `Rapports reçus : ${cl}/${staff().length}`].join('\n');
 }
 function vRapports(){
- const days=[...Array(7)].map((_,i)=>addD(-i));const d=days.includes(S.rd)?S.rd:today();
+ const d=D();
  const who=sup()?staff().map(m=>m.id):[S.me];
- let h=`<div class="row sp wrap" style="align-items:flex-end"><h2 class="lt">Rapports</h2><div style="width:min(260px,100%)"><label class="small" for="r-date" style="font-weight:700">Jour</label><select id="r-date">${days.map(x=>`<option value="${x}" ${x===d?'selected':''}>${esc(dLong(x))}</option>`).join('')}</select></div></div>`;
+ let h=`<h2 class="lt">Rapports</h2>`;
  if(sup()){const s=synthese(d);h+=`<section class="card pink"><div class="row sp wrap"><h3>Synthèse de l'agence</h3><button data-act="copy" data-t="${esc(s)}">Copier pour WhatsApp</button></div><pre class="rep">${esc(s)}</pre></section>`}
  h+=`<div class="grid" style="margin-top:16px">${who.map(id=>{const r=rapport(id,d);return`<section class="card"><div class="row sp wrap"><h3>${esc(nameOf(id))}</h3>${r.cl?`<span class="chip ok">Envoyé ${esc(r.cl.heure)}</span>`:'<span class="chip">Pas encore envoyé</span>'}</div><pre class="rep">${esc(r.txt)}</pre><button style="margin-top:10px" data-act="copy" data-t="${esc(r.txt)}">Copier pour WhatsApp</button></section>`}).join('')}</div>`;
  return h;
@@ -1026,7 +1046,8 @@ function vReglages(){
  <section class="card"><h3>Modules de l'agence</h3><label class="ck" style="border:0"><input type="checkbox" data-act="modloc" ${S.agence.modLoc!==false?'checked':''}> Sous-location (locataires, coworking)</label><p class="small muted">Visible dans Services → Sous-location. Décochez si votre agence ne loue pas d'espaces.</p></section>
  <section class="card"><h3>Effets visuels (verre)</h3><p class="small muted" style="margin-top:0">En automatique, les effets sont coupés sur les téléphones faibles pour garder l'application rapide.</p><div class="seg" role="group" aria-label="Effets visuels">${[['auto','Automatique'],['on','Activés'],['off','Désactivés']].map(([k,n])=>`<button class="${(S.fx||'auto')===k?'pri':''}" data-act="fx" data-f="${k}" aria-pressed="${(S.fx||'auto')===k}">${n}</button>`).join('')}</div></section>
  ${S.isSuper?'':(()=>{const a=aboOf(S.abo);return`<section class="card"><div class="row sp wrap"><h3>Abonnement</h3><span class="chip ${a.k==='actif'?'ok':a.k==='essai'?'warn':'bad'}">${a.txt}</span></div><p class="small" style="margin-top:0">${a.k==='essai'?`Essai gratuit jusqu'au ${esc(dFull(a.fin))}.`:a.k==='actif'?`Payé jusqu'au ${esc(dFull(a.fin))}.`:'Expiré.'} ${PRIX()} $ par mois pour toute l'agence.</p><button class="pri" data-act="payer">${a.k==='actif'?'Renouveler':"Activer l'abonnement"}</button></section>`})()}
- <section class="card pink"><h3>Compte</h3><p class="small">Connecté : <b>${esc(me()?.nom||'')}</b> (${esc(me()?.tel||'')}). Les données sont enregistrées en ligne et partagées avec toute l'équipe en direct.</p><p class="small muted">Version 1.5 — 18 décembre 2026</p><button data-act="logout">Se déconnecter</button></section></div>`;
+ ${isAdm()?`<section class="card"><h3>Sauvegarde</h3><p class="small" style="margin-top:0">Toutes vos données sont enregistrées en ligne automatiquement, à chaque action. Vous pouvez aussi garder une copie sur votre téléphone ou votre ordinateur.</p><button data-act="backup">Télécharger une sauvegarde</button></section>`:''}
+ <section class="card pink"><h3>Compte</h3><p class="small">Connecté : <b>${esc(me()?.nom||'')}</b> (${esc(me()?.tel||'')}). Les données sont enregistrées en ligne et partagées avec toute l'équipe en direct.</p><p class="small muted">Version 1.6 — 18 décembre 2026</p><button data-act="logout">Se déconnecter</button></section></div>`;
 }
 function openMembre(){
  let cc='243';try{cc=localStorage.getItem('agence_ms_cc')||'243'}catch(e){}
@@ -1084,6 +1105,12 @@ document.addEventListener('click',e=>{
   case'lpay':openLoyer((S.locataires||[]).find(x=>x.id===id));return;
   case'lf':S.lf=a.dataset.f;break;
   case'sv':S.sv=a.dataset.f;break;
+  case'ff':S.ff=a.dataset.f;break;
+  case'dprev':{const x=parseD(D());x.setDate(x.getDate()-1);S.day=ymd(x);loadDay(S.day);break}
+  case'dnext':{const x=parseD(D());x.setDate(x.getDate()+1);S.day=ymd(x)>=today()?'':ymd(x);break}
+  case'dtoday':S.day='';break;
+  case'backup':{const data={application:"Basilua gestion d'une agence multiservices",exporte_le:new Date().toISOString(),agence:settingsObj(),membres:S.membres};for(const[k,arr]of Object.entries(KINDS))data[arr]=S[arr]||[];
+   const u=URL.createObjectURL(new Blob([JSON.stringify(data,null,1)],{type:'application/json'})),ln=document.createElement('a');ln.href=u;ln.download=`sauvegarde-${(S.agence.nom||'agence').replace(/[^\w-]+/g,'-')}-${today()}.json`;document.body.appendChild(ln);ln.click();ln.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);toast('Sauvegarde téléchargée');return}
   case'lrecu':{const v=(S.loyers||[]).find(x=>x.id===id),l=(S.locataires||[]).find(x=>x.id===v.lid),ex=S.factures.find(f=>f.ref==='y:'+v.id);if(ex){showFacture(ex);return}
    if((v.devise||'$')!=='$'){showText(`Reçu — ${S.agence.nom}\n${l.nom} a versé ${lm(v.montant,l)} (${v.mode}) le ${dShort(v.date)} ${String(v.date).slice(0,4)} pour le loyer${l.espace?' ('+l.espace+')':''}.\nMerci.`);return}
    newFacture({client:l.nom,tel:l.tel,lignes:[{lib:`Loyer${l.espace?' — '+l.espace:''}${v.note?' — '+v.note:''}`,qte:1,pu:num(v.montant)}],paye:num(v.montant),mode:v.mode,ref:'y:'+v.id}).then(f=>{render();showFacture(f)}).catch(()=>{});return}
@@ -1131,6 +1158,7 @@ document.addEventListener('click',e=>{
 });
 function resizeImg(file,max,type){return new Promise((ok,ko)=>{const r=new FileReader();r.onerror=ko;r.onload=()=>{const im=new Image();im.onerror=ko;im.onload=()=>{const k=Math.min(1,max/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);ok(c.toDataURL(type,.82))};im.src=r.result};r.readAsDataURL(file)})}
 document.addEventListener('change',async e=>{
+ if(e.target.id==='dpick'){const v=e.target.value;if(v){S.day=v>=today()?'':v;loadDay(v);render()}return}
  if(e.target.id==='up-logo'||e.target.id==='up-cover'){const f=e.target.files?.[0];if(!f)return;try{const lg=e.target.id==='up-logo';S.agence[lg?'logo':'cover']=await resizeImg(f,lg?320:1400,lg?'image/png':'image/jpeg');save();render();toast(lg?'Logo enregistré':'Couverture enregistrée')}catch(err){toast("Image illisible, essayez une autre photo")}return}
  const tr=e.target.dataset?.tar;if(tr){const t=S.typesServices.find(x=>x.id===tr);t[e.target.dataset.k]=e.target.value===''?null:num(e.target.value);save();toast('Tarif mis à jour');return}
  if(e.target.id==='who'){S.me=e.target.value;S.view='jour';save();render();return}
