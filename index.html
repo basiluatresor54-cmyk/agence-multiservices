@@ -325,7 +325,7 @@ function ensureTasks(S,d){let n=0;
 /* ---------- EN LIGNE (Supabase) ---------- */
 const SB_URL='https://nfhvmddbrmxursoreubi.supabase.co',SB_KEY='sb_publishable_m7sar76-1ZQuwlUXD_TBYA_qSkZvi6n',DOMAIN='tel.basilua-agence.app';
 const sb=window.supabase?.createClient?window.supabase.createClient(SB_URL,SB_KEY,{auth:{persistSession:true,autoRefreshToken:true,storageKey:'agence_ms_auth'}}):null;
-const KINDS={billet:'billets',service:'services',reglement:'reglements',tache:'taches',presence:'presence',cloture:'clotures',fil:'fil',facture:'factures'};
+const KINDS={billet:'billets',service:'services',reglement:'reglements',tache:'taches',presence:'presence',cloture:'clotures',fil:'fil',facture:'factures',locataire:'locataires',loyer:'loyers'};
 const PREF='agence_ms_prefs',CACHE='agence_ms_cache';
 let S=null,AID=null,snap={},pendingRender=false,syncT=null,syncing=false,chan=null;
 const prefs=()=>{try{return JSON.parse(localStorage.getItem(PREF)||'{}')}catch(e){return{}}};
@@ -369,7 +369,7 @@ addEventListener('online',()=>sync());
 const mapM=m=>({id:m.id,nom:m.nom,tel:m.tel,roles:m.roles||[],remun:m.remun,pct:m.pct==null?undefined:Number(m.pct),externe:m.externe,actif:m.actif,userId:m.user_id});
 async function loadRecords(){
  const since=new Date(Date.now()-60*864e5).toISOString(),all=[];
- const qs=[q=>q.in('kind',['billet','service','reglement','facture']),q=>q.in('kind',['tache','presence','cloture','fil']).gte('created_at',since)];
+ const qs=[q=>q.in('kind',['billet','service','reglement','facture','locataire','loyer']),q=>q.in('kind',['tache','presence','cloture','fil']).gte('created_at',since)];
  for(const f of qs)for(let from=0;;from+=1000){const{data,error}=await f(sb.from('records').select('id,kind,data').eq('agence_id',AID)).order('created_at').range(from,from+999);if(error)throw error;all.push(...data);if(data.length<1000)break}
  return all;
 }
@@ -446,7 +446,7 @@ function showLogin(msg='',mode='login'){
 async function boot(){
  if(!sb){$('#main').innerHTML='<p class="empty">Impossible de charger l\'application. Vérifiez votre connexion puis rechargez la page.</p>';return}
  const{data:{session}}=await sb.auth.getSession();
- if(!session){showLogin();return}
+ if(!session){showLogin('',location.hash==='#inscription'?'signup':'login');return}
  $('#main').innerHTML='<p class="empty">Chargement de votre agence…</p>';
  try{await loadAll()}catch(e){
   let c=null;try{c=JSON.parse(localStorage.getItem(CACHE)||'null')}catch(_){}
@@ -524,7 +524,7 @@ dform.addEventListener('input',e=>{if(e.target.id==='f-com')e.target.dataset.man
 const val=id=>dform.querySelector('#'+id)?.value??'';
 
 /* ---------- navigation ---------- */
-const VIEWS={admin:'Agences',jour:"Aujourd'hui",billets:'Billets',services:'Services',factures:'Factures',partenaires:'Partenaires',taches:'Tâches',rapports:'Rapports',reglages:'Réglages'};
+const VIEWS={admin:'Agences',jour:"Aujourd'hui",billets:'Billets',services:'Services',locataires:'Locataires',factures:'Factures',partenaires:'Partenaires',taches:'Tâches',rapports:'Rapports',reglages:'Réglages'};
 const IC={
  jour:'<path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
  billets:'<path d="M22 2 11 13"/><path d="M22 2l-7 20-4-9-9-4z"/>',
@@ -535,6 +535,7 @@ const IC={
  reglages:'<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/>',
  factures:'<path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h5"/>',
  admin:'<path d="M12 3l8 4v5c0 5-3.5 8-8 9-4.5-1-8-4-8-9V7z"/><path d="M9 12l2 2 4-4"/>',
+ locataires:'<path d="M3 21h18"/><path d="M5 21V7l7-4 7 4v14"/><path d="M9 21v-5h6v5M9 10h.01M15 10h.01"/>',
  plus:'<circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/>',
  in:'<path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><path d="M10 17l5-5-5-5"/><path d="M15 12H3"/>',
  out:'<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5"/><path d="M21 12H9"/>',
@@ -543,7 +544,7 @@ const IC={
 };
 const ico=k=>`<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${IC[k]}</svg>`;
 const ini=n=>String(n||'?').split(/\s+/).map(w=>w[0]).join('').slice(0,2).toUpperCase();
-function navFor(){const v=navFor0();if(S.isSuper)v.splice(1,0,'admin');return v}
+function navFor(){let v=navFor0();if(S.agence.modLoc!==false&&(has('gerant')||has('agent'))){const i=v.indexOf('services');v.splice(i>=0?i+1:v.length-1,0,'locataires')}if(S.isSuper)v.splice(1,0,'admin');return v}
 function navFor0(){
  if(isOwn())return['jour','rapports','billets','factures','partenaires','services','taches','reglages'];
  if(has('gerant'))return['jour','billets','services','factures','taches','partenaires','rapports','reglages'];
@@ -562,13 +563,13 @@ function renderTop(){
  const fit=v.length<=5,shown=fit?v:v.slice(0,4),more=fit?[]:v.slice(4);
  const btn=(k,cls='')=>`<button type="button" class="${cls}" data-view="${k}" ${k===S.view?'aria-current="page"':''}>${ico(k)}<span>${VIEWS[k]}</span></button>`;
  $('#nav').innerHTML=shown.map(k=>btn(k)).join('')+more.map(k=>btn(k,'xs')).join('')+(more.length?`<button type="button" class="mo" data-act="more" ${more.includes(S.view)?'aria-current="page"':''}>${ico('plus')}<span>Plus</span></button>`:'');
- const fab=$('#fab'),fa=!isOwn()&&(S.view==='billets'&&(has('agent')||has('gerant'))?'bnew':S.view==='services'&&(has('agent')||has('gerant'))?'snew':S.view==='factures'&&(has('agent')||has('gerant'))?'fnew':'');
- fab.hidden=!fa;fab.dataset.act=fa;fab.setAttribute('aria-label',fa==='bnew'?'Nouveau billet':fa==='fnew'?'Nouvelle facture':'Nouveau service');
+ const fab=$('#fab'),fa=!isOwn()&&(S.view==='billets'&&(has('agent')||has('gerant'))?'bnew':S.view==='services'&&(has('agent')||has('gerant'))?'snew':S.view==='factures'&&(has('agent')||has('gerant'))?'fnew':S.view==='locataires'&&(has('agent')||has('gerant'))?'lnew':'');
+ fab.hidden=!fa;fab.dataset.act=fa;fab.setAttribute('aria-label',fa==='bnew'?'Nouveau billet':fa==='fnew'?'Nouvelle facture':fa==='lnew'?'Nouveau locataire':'Nouveau service');
  $('#hd-logo').innerHTML=lgHTML();
 }
 function render(){if(!S)return;pendingRender=false;$('.who').hidden=false;applyFx();
  const ab=aboOf(S.abo);if(!S.isSuper&&(ab.k==='expire'||ab.k==='bloque')){$('#nav').hidden=true;$('#fab').hidden=true;$('#ag-name').textContent=S.agence.nom;$('#who-n').textContent=me()?.nom||'';$('#who-av').textContent=ini(me()?.nom);$('#main').innerHTML=lockHTML(ab);lastV='';return}
- $('#nav').hidden=false;if(ensureTasks(S,today()))save();renderTop();const m=$('#main');m.innerHTML=({admin:vAdmin,jour:vJour,billets:vBillets,services:vServices,factures:vFactures,partenaires:vPart,taches:vTaches,rapports:vRapports,reglages:vReglages})[S.view]();if(S.view!==lastV){m.style.animation='none';void m.offsetWidth;m.style.animation='';lastV=S.view;
+ $('#nav').hidden=false;if(ensureTasks(S,today()))save();renderTop();const m=$('#main');m.innerHTML=({admin:vAdmin,locataires:vLoc,jour:vJour,billets:vBillets,services:vServices,factures:vFactures,partenaires:vPart,taches:vTaches,rapports:vRapports,reglages:vReglages})[S.view]();if(S.view!==lastV){m.style.animation='none';void m.offsetWidth;m.style.animation='';lastV=S.view;
  m.classList.remove('anim');void m.offsetWidth;m.classList.add('anim');
  let i=0;m.querySelectorAll('.cover,.card,.kpis>div,.bil,.empty').forEach(e=>{if(i<14)e.style.setProperty('--i',i++)});
  if(!matchMedia('(prefers-reduced-motion: reduce)').matches)m.querySelectorAll('.kpis b').forEach(countUp);
@@ -642,6 +643,7 @@ function alerts(){
  if(r.length)a.push(`${r.length} voyageur(s) à rappeler pour un vol aujourd'hui ou demain.`);
  const c=S.billets.filter(b=>['demande','tarif','accord','infos'].includes(b.statut));
  if(c.length)a.push(`${c.length} billet(s) en cours : ${c.map(b=>esc(b.client)+' ('+esc(ST[b.statut])+')').join(', ')}.`);
+ if(S.agence.modLoc!==false){const lr=(S.locataires||[]).filter(l=>l.actif!==false).map(l=>({l,st:locState(l)})).filter(x=>x.st.k==='retard');if(lr.length)a.push(`Locataires en retard : ${lr.map(x=>esc(x.l.nom)+' ('+x.st.retard+' j, '+lm(x.st.reste,x.l)+')').join(', ')}.`)}
  const so=S.billets.filter(b=>b.statut==='emis'&&solde(b)>0);
  if(so.length)a.push(`Clients qui doivent encore payer : ${so.map(b=>esc(b.client)+' '+money(solde(b))).join(', ')}.`);
  return a;
@@ -811,7 +813,83 @@ function openFacture(){
   dform.querySelectorAll('.chq').forEach(x=>x.hidden=val('v-mode')!=='Chèque');const t=lines().reduce((a,l)=>a+l.qte*l.pu,0);dform.querySelector('#v-sum').textContent=`Total ${money(t)} (${cdf(t)}) au taux du jour`});
 }
 
+/* ---------- LOCATAIRES ---------- */
+const dim=(y,m)=>new Date(y,m+1,0).getDate();
+function echeance(l,k){const e=parseD(l.entree||today());if(k===0)return e;const y=e.getFullYear(),m=e.getMonth()+k,j=Math.min(Math.max(1,num(l.jour)||e.getDate()),dim(y,m));return new Date(y,m,j)}
+const versOf=l=>(S.loyers||[]).filter(v=>v.lid===l.id);
+function locState(l){
+ const lo=num(l.loyer),paid=versOf(l).reduce((a,v)=>a+num(v.montant),0),T=parseD(today()),end=l.actif===false&&l.sortie?parseD(l.sortie):T;
+ if(!lo)return{k:'ajour',paid,reste:0,next:null,retard:0,dues:0};
+ let dues=0;while(dues<600&&echeance(l,dues)<=end)dues++;
+ const mp=Math.floor(paid/lo+1e-9),next=echeance(l,mp),reste=Math.max(0,dues*lo-paid),dd=Math.round((T-next)/864e5);
+ const k=l.actif===false?(reste>0?'retard':'fini'):reste>0?(dd>0?'retard':'jour'):(-dd<=5?'bientot':'ajour');
+ return{k,paid,reste,next,retard:Math.max(0,dd),dues,mp};
+}
+const lm=(n,l)=>money(n,l.devise||'$');
+const dl=d=>d?d.toLocaleDateString('fr-FR',{day:'numeric',month:'long',year:'numeric'}):'—';
+function locMsg(l,st){const A=S.agence.nom;
+ if(st.k==='retard')return`Bonjour ${l.nom}, ${A} vous rappelle que votre loyer (${lm(num(l.loyer),l)} par mois) est en retard de ${st.retard} jour${st.retard>1?'s':''}. Montant dû : ${lm(st.reste,l)}. Merci de régulariser dès que possible.`;
+ if(st.k==='jour')return`Bonjour ${l.nom}, ${A} vous rappelle que votre loyer de ${lm(num(l.loyer),l)} est à payer aujourd'hui. Merci.`;
+ return`Bonjour ${l.nom}, ${A} vous rappelle que votre prochain loyer de ${lm(num(l.loyer),l)} est à payer le ${dl(st.next)}. Merci.`}
+function vLoc(){
+ const ed=has('gerant')||has('agent'),showOld=S.lf==='anciens',all=S.locataires||[];
+ const act=all.filter(l=>l.actif!==false),L=(showOld?all.filter(l=>l.actif===false):act).map(l=>({l,st:locState(l)}));
+ const ord={retard:0,jour:1,bientot:2,ajour:3,fini:4};L.sort((a,b)=>ord[a.st.k]-ord[b.st.k]||String(a.l.nom).localeCompare(b.l.nom));
+ const mo=today().slice(0,7),enc=(S.loyers||[]).filter(v=>String(v.date).slice(0,7)===mo),encUSD=enc.filter(v=>(v.devise||'$')==='$').reduce((a,v)=>a+num(v.montant),0);
+ const ret=act.map(l=>({l,st:locState(l)})).filter(x=>x.st.k==='retard'),attendu=act.filter(l=>(l.devise||'$')==='$').reduce((a,l)=>a+num(l.loyer),0);
+ const chip={retard:['bad','En retard'],jour:['warn',"À payer aujourd'hui"],bientot:['warn','Bientôt'],ajour:['ok','À jour'],fini:['','Parti']};
+ return`<p class="sub">Sous-location et coworking</p><h2 class="lt">Locataires</h2>
+ <div class="kpis"><div><b>${money(encUSD)}</b><span>loyers encaissés ce mois</span></div><div><b>${act.length}</b><span>locataires actifs</span></div><div><b>${money(attendu)}</b><span>loyers attendus par mois</span></div><div><b>${ret.length}</b><span>en retard${ret.length?` · ${money(ret.filter(x=>(x.l.devise||'$')==='$').reduce((a,x)=>a+x.st.reste,0))}`:''}</span></div></div>
+ <div class="tools"><div class="seg" role="group" aria-label="Filtrer">${[['actifs','Actifs'],['anciens','Anciens']].map(([k,t])=>`<button class="${(S.lf||'actifs')===k?'pri':''}" data-act="lf" data-f="${k}" aria-pressed="${(S.lf||'actifs')===k}">${t}</button>`).join('')}</div></div>
+ <div class="grid">${L.map(({l,st})=>{const vs=versOf(l).sort((a,b)=>String(b.date).localeCompare(String(a.date)));return`<article class="bil"><div class="row sp wrap"><b>${esc(l.nom)}</b><span class="chip ${chip[st.k][0]}">${chip[st.k][1]}</span></div>
+  <div class="small muted">${esc(l.activite||'')}${l.espace?' · '+esc(l.espace):''}${l.tel?' · '+esc(l.tel):''}</div>
+  <div class="nums"><span>Loyer <b>${lm(l.loyer,l)}</b> / mois</span><span>Le ${esc(String(num(l.jour)||parseD(l.entree).getDate()))} du mois</span><span class="muted">Depuis le ${esc(dShort(l.entree))} ${esc(String(l.entree).slice(0,4))}</span></div>
+  <div class="nums">${st.k==='retard'?`<span class="bad-t">Retard de ${st.retard} jour${st.retard>1?'s':''} · doit ${lm(st.reste,l)}</span>`:st.k==='jour'?`<span class="warn-t">À payer aujourd'hui : ${lm(st.reste||num(l.loyer),l)}</span>`:st.k!=='fini'?`<span>Prochain paiement le <b>${esc(dl(st.next))}</b></span>`:''}<span class="muted">Total versé ${lm(st.paid,l)}</span></div>
+  ${vs.length?`<details style="margin-top:8px"><summary class="small" style="cursor:pointer;font-weight:650">Versements (${vs.length})</summary><ul class="list small">${vs.map(v=>`<li class="row sp wrap"><span>${esc(dShort(v.date))} ${esc(String(v.date).slice(0,4))} · ${esc(v.mode||'')}${v.note?' · '+esc(v.note):''}</span><b>${lm(v.montant,l)}</b></li>`).join('')}</ul></details>`:''}
+  <div class="acts">${ed&&l.actif!==false?`<button class="pri" data-act="lpay" data-id="${esc(l.id)}">Enregistrer un versement</button>`:''}${l.tel&&st.k!=='fini'?`<a class="btn" href="${esc(wa(l.tel,locMsg(l,st)))}" target="_blank" rel="noopener">${ico('wa')}Rappel</a>`:''}${ed&&vs.length?`<button class="ghost" data-act="lrecu" data-id="${esc(vs[0].id)}">Reçu</button>`:''}${ed?`<button class="ghost" data-act="ledit" data-id="${esc(l.id)}">Modifier</button>`:''}</div></article>`}).join('')||`<div class="empty cta"><span>${showOld?'Aucun ancien locataire.':'Aucun locataire pour le moment.'}</span>${ed&&!showOld?`<button class="pri" data-act="lnew">${ico('locataires')} Ajouter un locataire</button>`:''}</div>`}</div>`;
+}
+function openLoc(l0){
+ const n=!l0,l=l0?{...l0}:{id:uid(),nom:'',tel:'',activite:'',espace:'',loyer:'',devise:'$',jour:'',entree:today(),actif:true,note:''};
+ const body=`<div class="f2"><div><label for="o-nom">Nom du locataire</label><input id="o-nom" value="${esc(l.nom)}" required></div><div><label for="o-tel">WhatsApp</label><input id="o-tel" type="tel" inputmode="tel" value="${esc(l.tel)}"></div>
+ <div><label for="o-act">Activité</label><input id="o-act" value="${esc(l.activite)}" placeholder="Ex. Cabinet comptable, boutique, bureau"></div><div><label for="o-esp">Espace loué</label><input id="o-esp" value="${esc(l.espace)}" placeholder="Ex. Bureau 2, poste coworking"></div>
+ <div><label for="o-loy">Loyer par mois</label><input id="o-loy" type="number" min="0" step="0.01" inputmode="decimal" value="${esc(l.loyer)}" required></div><div><label for="o-dev">Devise</label><select id="o-dev"><option value="$" ${l.devise!=='CDF'?'selected':''}>Dollar ($)</option><option value="CDF" ${l.devise==='CDF'?'selected':''}>Franc congolais (CDF)</option></select></div>
+ <div><label for="o-ent">Date d'entrée</label><input id="o-ent" type="date" value="${esc(l.entree)}" required></div><div><label for="o-jour">Jour de paiement chaque mois</label><input id="o-jour" type="number" min="1" max="31" inputmode="numeric" value="${esc(l.jour)}" placeholder="Ex. 5"></div></div>
+ <label for="o-note">Note</label><input id="o-note" value="${esc(l.note||'')}">
+ ${n?'':`<label class="ck"><input type="checkbox" id="o-fin" ${l.actif===false?'checked':''}> Le locataire est parti (fin de location)</label>`}
+ <p class="small muted">Le premier loyer est dû à la date d'entrée, puis chaque mois au jour de paiement.</p>`;
+ openDlg(n?'Nouveau locataire':'Modifier le locataire',body,'Enregistrer',()=>{
+  const nom=val('o-nom').trim(),loy=num(val('o-loy'));if(!nom||!loy||!val('o-ent')){toast('Nom, loyer et date d\'entrée obligatoires');return false}
+  const fin=!n&&dform.querySelector('#o-fin')?.checked;
+  const x={...l,nom,tel:val('o-tel').trim(),activite:val('o-act').trim(),espace:val('o-esp').trim(),loyer:loy,devise:val('o-dev'),entree:val('o-ent'),jour:num(val('o-jour'))||parseD(val('o-ent')).getDate(),note:val('o-note').trim(),actif:!fin,sortie:fin?(l.sortie||today()):''};
+  S.locataires=S.locataires||[];const i=S.locataires.findIndex(y=>y.id===x.id);if(i>=0)S.locataires[i]=x;else S.locataires.push(x);
+  log(n?`Nouveau locataire : ${x.nom} (${lm(x.loyer,x)} par mois)`:fin&&l.actif!==false?`Fin de location : ${x.nom}`:`Locataire modifié : ${x.nom}`);
+ });
+}
+function openLoyer(l){const st=locState(l);
+ const body=`<p class="small muted" style="margin-top:0">${esc(l.nom)} · loyer ${lm(l.loyer,l)} par mois${st.reste?` · doit actuellement ${lm(st.reste,l)}`:''}</p><div class="f2"><div><label for="y-mt">Montant versé (${esc(l.devise||'$')})</label><input id="y-mt" type="number" min="0" step="0.01" inputmode="decimal" value="${esc(st.reste||l.loyer)}"></div><div><label for="y-date">Date</label><input id="y-date" type="date" value="${today()}"></div>
+ <div><label for="y-mode">Mode de paiement</label><select id="y-mode">${MODES.map(m=>`<option>${m}</option>`).join('')}</select></div><div><label for="y-note">Note</label><input id="y-note" placeholder="Ex. loyer de janvier"></div></div><p id="y-sum" class="card small" style="margin-top:12px"></p>`;
+ openDlg('Versement de loyer',body,'Enregistrer',()=>{const mt=num(val('y-mt'));if(!mt){toast('Montant obligatoire');return false}
+  S.loyers=S.loyers||[];S.loyers.push({id:uid(),lid:l.id,date:val('y-date')||today(),heure:hm(),montant:mt,devise:l.devise||'$',mode:val('y-mode'),note:val('y-note').trim(),par:S.me});
+  log(`Loyer reçu : ${l.nom}, ${lm(mt,l)} (${val('y-mode')})`);
+ },()=>{const mt=num(val('y-mt')),lo=num(l.loyer);dform.querySelector('#y-sum').textContent=lo?`Ce versement couvre ${(mt/lo).toLocaleString('fr-FR',{maximumFractionDigits:2})} mois de loyer.`:''});
+}
+
 /* ---------- BASILUA TECH (super admin) ---------- */
+const inviteUrl=()=>location.origin+location.pathname+'#inscription';
+const inviteMsg=()=>`Bonjour, voici l'application de gestion d'agence de BASILUA TECH : billets, visas, Mobile Money, locataires, équipe, rapports et factures, et le propriétaire suit tout en direct. Essai gratuit de ${S.cfg?.essai_jours??3} jours, puis ${PRIX()} $ par mois pour toute l'agence. Inscrivez votre agence ici : ${inviteUrl()}`;
+function openNewAgency(){
+ const body=`<div class="f2"><div><label for="n-ag">Nom de l'agence</label><input id="n-ag" required></div><div><label for="n-nom">Nom du responsable</label><input id="n-nom" required></div>
+ <div><label for="n-role">Le responsable est</label><select id="n-role"><option value="proprietaire">Propriétaire</option><option value="gerant">Gérant</option></select></div>
+ <div><label for="n-cc">Pays</label><select id="n-cc">${CC.map(([v,t])=>`<option value="${v}">${esc(t)}</option>`).join('')}</select></div>
+ <div><label for="n-tel">Numéro (sert à se connecter)</label><input id="n-tel" type="tel" inputmode="tel" required></div><div><label for="n-pw">Mot de passe de départ</label><input id="n-pw" type="text" autocomplete="off" minlength="6" required></div>
+ <div><label for="n-mois">Mois déjà payés</label><select id="n-mois"><option value="0">Aucun (essai gratuit)</option><option value="1">1 mois</option><option value="3">3 mois</option><option value="6">6 mois</option><option value="12">12 mois</option></select></div></div><p id="n-msg" class="small bad-t"></p>`;
+ let busy=false;
+ openDlg('Créer une agence',body,'Créer',()=>{if(busy)return false;const ag=val('n-ag').trim(),nom=val('n-nom').trim(),d=phoneDigits(val('n-cc'),val('n-tel')),pw=val('n-pw'),msg=dform.querySelector('#n-msg');
+  if(!ag||!nom||d.length<9||pw.length<6){msg.textContent='Nom de l\'agence, responsable, numéro valide et mot de passe (6 caractères min.) obligatoires.';return false}
+  busy=true;msg.textContent='Création…';
+  callFn({action:'admin_create_agency',agence:ag,nom,phone:d,password:pw,role:val('n-role'),mois:Number(val('n-mois'))}).then(()=>{busy=false;dlg.close();toast('Agence créée : '+ag);
+   setTimeout(()=>showText(`Bonjour ${nom}, votre agence « ${ag} » est prête sur l'application BASILUA TECH.\nLien : ${location.origin+location.pathname}\nNuméro : +${d}\nMot de passe : ${pw}\nChangez-le après votre première connexion si vous le souhaitez.`),60);loadAdmin()}).catch(e=>{busy=false;msg.textContent=e.message});return false});
+}
 async function loadAdmin(){const{data,error}=await sb.rpc('admin_agences');if(error){toast('Chargement impossible : '+error.message);S.adminList=[];}else S.adminList=data;if(S.view==='admin')later()}
 function vAdmin(){
  if(!S.adminList){loadAdmin();return'<h2 class="lt">BASILUA TECH</h2><p class="empty">Chargement des agences…</p>'}
@@ -824,6 +902,7 @@ function vAdmin(){
    :`Bonjour ${a.contact_nom||''}, c'est BASILUA TECH. L'accès de l'agence « ${a.nom} » est suspendu. Vos données sont conservées : envoyez ${PRIX()} $ par Mobile Money pour réactiver votre abonnement dès aujourd'hui.`;return wa(tel,m)};
  return`<p class="sub">Espace propriétaire de l'application</p><h2 class="lt">BASILUA TECH</h2>
  <div class="kpis"><div><b>${act*PRIX()} $</b><span>revenu mensuel (${act} agence${act>1?'s':''} payante${act>1?'s':''} × ${PRIX()} $)</span></div><div><b>${L.length}</b><span>agences inscrites</span></div><div><b>${n('essai')}</b><span>en essai gratuit</span></div><div><b>${act}</b><span>abonnements actifs</span></div><div><b>${n('expire')+n('bloque')}</b><span>expirées ou bloquées</span></div></div>
+ <section class="card pink" style="margin-bottom:16px"><h3>Nouvelle agence</h3><p class="small" style="margin-top:0">Créez le compte vous-même, ou envoyez le lien d'inscription : l'agence s'inscrit seule et commence son essai gratuit.</p><div class="acts"><button class="pri" data-act="anew">Créer une agence</button><button data-act="copy" data-t="${esc(inviteMsg())}">Copier le lien d'inscription</button><a class="btn" href="${esc('https://wa.me/?text='+encodeURIComponent(inviteMsg()))}" target="_blank" rel="noopener">${ico('wa')}Envoyer le lien</a></div><p class="small muted" style="margin-bottom:0">${esc(inviteUrl())}</p></section>
  <div class="tools"><div class="seg" role="group" aria-label="Filtrer">${[['tous','Toutes'],['essai','Essai'],['actif','Actives'],['expire','Expirées']].map(([k,t])=>`<button class="${f===k?'pri':''}" data-act="af" data-f="${k}" aria-pressed="${f===k}">${t}</button>`).join('')}</div><input id="a-q" class="search" type="search" placeholder="Chercher une agence, un nom, un numéro" value="${esc(S.aq||'')}" aria-label="Chercher une agence"><button class="ghost" data-act="areload">Actualiser</button></div>
  <div class="grid">${l.map(a=>`<article class="bil"><div class="row sp wrap"><b>${esc(a.nom)}</b><span class="chip ${a.ab.k==='actif'?'ok':a.ab.k==='essai'?'warn':'bad'}">${a.ab.txt}</span></div>
   <div class="small muted">${esc(a.contact_nom||'—')} · ${esc(a.contact_tel||'')} · ${a.nb_membres} membre${a.nb_membres>1?'s':''} · ${a.nb_billets} billet${a.nb_billets>1?'s':''}</div>
@@ -893,6 +972,7 @@ function rapport(pid,d){
  if(sor.length)L.push('Sorties :',...sor.map(({s,r})=>`• ${s.heure}–${r?r.heure:'pas encore revenu'} ${s.motif} (${s.lieu})${r?.note?' — '+r.note:''}`));
  L.push(`Tâches : ${dn.length}/${tk.length} faites${tk.length-dn.length?` (restent : ${tk.filter(t=>t.statut!=='fait').map(t=>t.titre).join(', ')})`:''}`);
  if(m.roles.includes('agent')||bl.length)L.push(`Billets émis : ${bl.length} · encaissé ${money(bl.reduce((a,b)=>a+num(b.paye),0))} · gain agence ${money(bl.reduce((a,b)=>a+gain(b),0))}`);
+ const ly=(S.loyers||[]).filter(v=>v.date===d&&v.par===pid);if(ly.length)L.push(`Loyers encaissés : ${ly.length} versement(s)`);
  if(sv.length)L.push(`Services : ${sv.length} (${sv.map(s=>typeNom(s.typeId)).join(', ')})`);
  if(rp.length)L.push(`Voyageurs rappelés : ${rp.length}`);
  if(ap.length)L.push(`Clients apportés et vendus : ${ap.length} · commission due ${money(ap.reduce((a,b)=>a+appCom(b),0))}`);
@@ -907,6 +987,7 @@ function synthese(d){
   `Billets émis : ${em.length} · encaissé ${money(em.reduce((a,b)=>a+num(b.paye),0))} · gain ${money(em.reduce((a,b)=>a+gain(b),0))}`,
   `Services : ${oth.length} · encaissé ${money(oth.reduce((a,s)=>a+num(s.prix),0))} · gain ${money(oth.reduce((a,s)=>a+svcGain(s),0))}`,
   `Mobile Money : ${mm.length} opération(s) · commission ${money(mm.filter(s=>s.devise==='$').reduce((a,s)=>a+num(s.commission),0))} et ${money(mm.filter(s=>s.devise==='CDF').reduce((a,s)=>a+num(s.commission),0),'CDF')}`,
+  `Loyers encaissés : ${money((S.loyers||[]).filter(v=>v.date===d&&(v.devise||'$')==='$').reduce((a,v)=>a+num(v.montant),0))}${(S.loyers||[]).some(v=>v.date===d&&v.devise==='CDF')?' et '+money((S.loyers||[]).filter(v=>v.date===d&&v.devise==='CDF').reduce((a,v)=>a+num(v.montant),0),'CDF'):''}`,
   `À rendre aux partenaires : ${money(S.partenaires.reduce((a,p)=>a+duPart(p.id).reduce((x,b)=>x+num(b.tarif),0),0))}`,
   `Rapports reçus : ${cl}/${staff().length}`].join('\n');
 }
@@ -940,9 +1021,10 @@ function vReglages(){
  <label for="n-sys">Nouveau système propre</label><div class="row"><input id="n-sys" placeholder="Ex. Amadeus"><button data-act="sadd">Ajouter</button></div>
  <label for="n-svc">Nouveau type de service</label><div class="row"><input id="n-svc" placeholder="Ex. Impression, Visa Canada"><button data-act="tsadd">Ajouter</button></div>
  <p class="small muted">Services actuels : ${esc(S.typesServices.map(t=>t.nom).join(', '))}</p></section>
+ <section class="card"><h3>Modules de l'agence</h3><label class="ck" style="border:0"><input type="checkbox" data-act="modloc" ${S.agence.modLoc!==false?'checked':''}> Locataires (sous-location, coworking)</label><p class="small muted">Décochez si votre agence ne loue pas d'espaces.</p></section>
  <section class="card"><h3>Effets visuels (verre)</h3><p class="small muted" style="margin-top:0">En automatique, les effets sont coupés sur les téléphones faibles pour garder l'application rapide.</p><div class="seg" role="group" aria-label="Effets visuels">${[['auto','Automatique'],['on','Activés'],['off','Désactivés']].map(([k,n])=>`<button class="${(S.fx||'auto')===k?'pri':''}" data-act="fx" data-f="${k}" aria-pressed="${(S.fx||'auto')===k}">${n}</button>`).join('')}</div></section>
  ${S.isSuper?'':(()=>{const a=aboOf(S.abo);return`<section class="card"><div class="row sp wrap"><h3>Abonnement</h3><span class="chip ${a.k==='actif'?'ok':a.k==='essai'?'warn':'bad'}">${a.txt}</span></div><p class="small" style="margin-top:0">${a.k==='essai'?`Essai gratuit jusqu'au ${esc(dFull(a.fin))}.`:a.k==='actif'?`Payé jusqu'au ${esc(dFull(a.fin))}.`:'Expiré.'} ${PRIX()} $ par mois pour toute l'agence.</p><button class="pri" data-act="payer">${a.k==='actif'?'Renouveler':"Activer l'abonnement"}</button></section>`})()}
- <section class="card pink"><h3>Compte</h3><p class="small">Connecté : <b>${esc(me()?.nom||'')}</b> (${esc(me()?.tel||'')}). Les données sont enregistrées en ligne et partagées avec toute l'équipe en direct.</p><p class="small muted">Version 1.3 — 18 décembre 2026</p><button data-act="logout">Se déconnecter</button></section></div>`;
+ <section class="card pink"><h3>Compte</h3><p class="small">Connecté : <b>${esc(me()?.nom||'')}</b> (${esc(me()?.tel||'')}). Les données sont enregistrées en ligne et partagées avec toute l'équipe en direct.</p><p class="small muted">Version 1.4 — 18 décembre 2026</p><button data-act="logout">Se déconnecter</button></section></div>`;
 }
 function openMembre(){
  let cc='243';try{cc=localStorage.getItem('agence_ms_cc')||'243'}catch(e){}
@@ -995,6 +1077,15 @@ document.addEventListener('click',e=>{
   case'sors':openDlg('Je sors du bureau',`<label for="o-motif">Motif</label><select id="o-motif">${['Ambassade / consulat','Partenaire','Client','Banque',"Visite d'entreprise",'Autre'].map(x=>`<option>${esc(x)}</option>`).join('')}</select><label for="o-lieu">Lieu</label><input id="o-lieu" required placeholder="Ex. Ambassade d'Espagne, Gombe"><label for="o-ret">Retour prévu</label><input id="o-ret" type="time" required>`,'Je sors',()=>{if(!val('o-lieu').trim()||!val('o-ret')){toast('Lieu et heure de retour obligatoires');return false}presence('sortie',{motif:val('o-motif'),lieu:val('o-lieu').trim(),retourPrevu:val('o-ret')});log(`Sortie : ${val('o-motif')} — ${val('o-lieu').trim()} (retour prévu ${val('o-ret')})`)});return;
   case'retour':openDlg('Je suis de retour',`<label for="o-note">Compte rendu en une ligne</label><input id="o-note" placeholder="Ex. Dossier déposé, récépissé reçu">`,'Valider',()=>{presence('retour',{note:val('o-note').trim()});log('De retour'+(val('o-note').trim()?' : '+val('o-note').trim():''))});return;
   case'cloture':openDlg('Clôturer ma journée',`<p class="muted small">Vos chiffres du jour sont ajoutés automatiquement. Ajoutez seulement :</p><label for="c-fait">Ce que j'ai fait</label><textarea id="c-fait" rows="3" required></textarea><label for="c-diff">Difficultés</label><textarea id="c-diff" rows="2"></textarea><label for="c-dem">Ce que je fais demain</label><textarea id="c-dem" rows="2"></textarea>`,'Envoyer mon rapport',()=>{if(!val('c-fait').trim()){toast('Dites en une ligne ce que vous avez fait');return false}S.clotures.push({id:uid(),date:today(),pid:S.me,heure:hm(),fait:val('c-fait').trim(),diff:val('c-diff').trim(),demain:val('c-dem').trim()});log('Rapport du jour envoyé')});return;
+  case'lnew':openLoc();return;
+  case'ledit':openLoc((S.locataires||[]).find(x=>x.id===id));return;
+  case'lpay':openLoyer((S.locataires||[]).find(x=>x.id===id));return;
+  case'lf':S.lf=a.dataset.f;break;
+  case'lrecu':{const v=(S.loyers||[]).find(x=>x.id===id),l=(S.locataires||[]).find(x=>x.id===v.lid),ex=S.factures.find(f=>f.ref==='y:'+v.id);if(ex){showFacture(ex);return}
+   if((v.devise||'$')!=='$'){showText(`Reçu — ${S.agence.nom}\n${l.nom} a versé ${lm(v.montant,l)} (${v.mode}) le ${dShort(v.date)} ${String(v.date).slice(0,4)} pour le loyer${l.espace?' ('+l.espace+')':''}.\nMerci.`);return}
+   newFacture({client:l.nom,tel:l.tel,lignes:[{lib:`Loyer${l.espace?' — '+l.espace:''}${v.note?' — '+v.note:''}`,qte:1,pu:num(v.montant)}],paye:num(v.montant),mode:v.mode,ref:'y:'+v.id}).then(f=>{render();showFacture(f)}).catch(()=>{});return}
+  case'modloc':S.agence.modLoc=a.checked;break;
+  case'anew':openNewAgency();return;
   case'payer':openDlg('Abonnement',payHTML(),null);return;
   case'af':S.af=a.dataset.f;break;
   case'areload':S.adminList=null;break;
