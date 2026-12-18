@@ -241,6 +241,13 @@ html.glass #inst{background:var(--gl2);backdrop-filter:blur(26px) saturate(1.7);
 #inst ol{margin:10px 0 0;padding-left:20px;font-size:14px;line-height:1.6}
 @media (prefers-reduced-motion:reduce){#inst{animation:none}}
 .applogo{width:96px;height:96px;border-radius:24px;box-shadow:0 10px 30px rgba(15,118,110,.25);display:block;margin:0 auto 10px;animation:instup .5s ease}
+html.noanim *,html.noanim *::before,html.noanim *::after{animation:none!important;transition:none!important}
+html.fastanim *,html.fastanim *::before,html.fastanim *::after{animation-duration:.18s!important;animation-delay:0s!important;transition-duration:.12s!important}
+.swatches{display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:10px;margin-top:10px}
+.sw{display:flex;flex-direction:column;align-items:center;gap:5px;padding:6px 2px;border:0;background:transparent;box-shadow:none;min-height:auto;font-size:12px;color:var(--ink)}
+.sw i{width:40px;height:40px;border-radius:50%;display:block;box-shadow:0 2px 8px rgba(0,0,0,.18) inset,0 0 0 2px var(--card)}
+.sw[aria-pressed=true] i{box-shadow:0 0 0 3px var(--card),0 0 0 5px var(--ink)}
+.prev{margin-top:14px;border-radius:16px;overflow:hidden;border:.5px solid var(--ln)}.prev .ph{background:var(--brand);color:#fff;padding:12px 14px;font-weight:700}.prev .pb{padding:12px 14px;display:flex;gap:8px;flex-wrap:wrap;align-items:center;background:var(--card)}
 h3.rsg{font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mu);margin:18px 6px 6px;font-weight:600}
 .rsl{background:var(--card);border-radius:18px;overflow:hidden}
 html.glass .rsl{background:var(--gl);backdrop-filter:blur(22px) saturate(1.6);-webkit-backdrop-filter:blur(22px) saturate(1.6);border:.5px solid var(--glb);box-shadow:var(--gls)}
@@ -415,7 +422,7 @@ function aboBanner(){if(S.isSuper||!isAdm())return'';const a=aboOf(S.abo);
  return''}
 function net(ok){const n=$('#net');if(n)n.hidden=ok}
 function cacheLocal(){try{localStorage.setItem(CACHE,JSON.stringify({AID,S,snap}))}catch(e){}}
-const save=()=>{if(!S)return;try{localStorage.setItem(PREF,JSON.stringify({view:S.view,bf:S.bf,rd:S.rd,fx:S.fx}))}catch(e){}clearTimeout(syncT);syncT=setTimeout(sync,250)};
+const save=()=>{if(!S)return;try{localStorage.setItem(PREF,JSON.stringify({view:S.view,bf:S.bf,rd:S.rd,fx:S.fx,mode:S.mode,anim:S.anim}))}catch(e){}clearTimeout(syncT);syncT=setTimeout(sync,250)};
 async function sync(){
  if(!S||!AID)return;
  if(syncing){clearTimeout(syncT);syncT=setTimeout(sync,700);return}
@@ -447,7 +454,7 @@ async function loadAll(){
  const[{data:ag,error:e1},{data:ms,error:e2}]=await Promise.all([sb.from('agences').select('*').eq('id',AID).single(),sb.from('membres').select('*').eq('agence_id',AID).order('created_at')]);
  if(e1||e2)throw e1||e2;
  const[recs,cf,su]=await Promise.all([loadRecords(),sb.from('app_config').select('key,value'),sb.rpc('is_super_admin')]),p=prefs(),st=ag.settings||{};
- S={view:p.view||'jour',bf:p.bf||'cours',rd:p.rd,fx:p.fx,me:mm[0].id,
+ S={view:p.view||'jour',bf:p.bf||'cours',rd:p.rd,fx:p.fx,mode:p.mode||'auto',anim:p.anim||'normal',me:mm[0].id,
   agence:{ouverture:'08:00',fermeture:'16:00',fees:15,pct:5,taux:2800,tauxDate:'',adresse:'',tel:'',email:'',logo:'',cover:'',...(st.agence||{}),nom:ag.nom},
   partenaires:st.partenaires||[],systemes:st.systemes||[],typesServices:st.typesServices||[],membres:ms.map(mapM),
   abo:{essai_fin:ag.essai_fin,abo_fin:ag.abo_fin,bloque:ag.bloque},cfg:Object.fromEntries((cf.data||[]).map(r=>[r.key,r.value])),isSuper:!!su.data,adminList:null};
@@ -665,11 +672,22 @@ function navFor00(){
  if(has('gerant'))return['jour','billets','services','argent','prospects','factures','clients','taches','partenaires','rapports','reglages'];
  const v=['jour'];if(has('agent'))v.push('billets','services','argent');v.push('prospects','taches');if(has('agent'))v.push('clients','factures');v.push('rapports');return v;
 }
+const THEMES=[['#0F766E','Sarcelle'],['#1D4ED8','Bleu roi'],['#0369A1','Bleu océan'],['#4338CA','Indigo'],['#6D28D9','Violet'],['#BE185D','Rose'],['#9F1239','Bordeaux'],['#B91C1C','Rouge'],['#C2410C','Orange'],['#A16207','Doré'],['#15803D','Vert'],['#4D7C0F','Olive'],['#334155','Graphite'],['#111827','Noir']];
+const hexRgb=h=>{h=String(h||'').replace('#','');if(h.length===3)h=h.split('').map(x=>x+x).join('');const n=parseInt(h,16);return isNaN(n)||h.length!==6?null:[n>>16&255,n>>8&255,n&255]};
+const rgbHex=a=>'#'+a.map(x=>Math.round(Math.max(0,Math.min(255,x))).toString(16).padStart(2,'0')).join('');
+const lum=([r,g,b])=>{const f=v=>{v/=255;return v<=.03928?v/12.92:Math.pow((v+.055)/1.055,2.4)};return .2126*f(r)+.7152*f(g)+.0722*f(b)};
+function applyTheme(col){let c=hexRgb(col||'#0F766E')||[15,118,110];let k=0;while(lum(c)>.18&&k++<20)c=c.map(v=>v*.9);
+ c=c.map(Math.round);const lt=c.map(v=>v+(255-v)*.55),R=document.documentElement;R.style.setProperty('--b',c.join(','));R.style.setProperty('--bt',`light-dark(${rgbHex(c)},${rgbHex(lt)})`);
+ const m=document.querySelector('meta[name=theme-color]');if(m)m.content=rgbHex(c);try{localStorage.setItem('agence_ms_color',rgbHex(c))}catch(_){}}
 function applyFx(){
  const weak=(navigator.hardwareConcurrency||8)<=2||(navigator.deviceMemory||8)<=2;
  const on=S.fx==='on'||(S.fx!=='off'&&!weak);
- document.documentElement.classList.toggle('glass',on);
+ const R=document.documentElement;R.classList.toggle('glass',on);
+ if(S.mode==='light'||S.mode==='dark')R.dataset.theme=S.mode;else delete R.dataset.theme;
+ R.classList.toggle('noanim',S.anim==='off');R.classList.toggle('fastanim',S.anim==='fast');
+ applyTheme(S.agence&&S.agence.couleur);
 }
+try{const c=localStorage.getItem('agence_ms_color');if(c)applyTheme(c);const p=JSON.parse(localStorage.getItem('agence_ms_prefs')||'{}');if(p.mode==='light'||p.mode==='dark')document.documentElement.dataset.theme=p.mode;if(p.anim==='off')document.documentElement.classList.add('noanim')}catch(_){}
 function renderTop(){
  $('#ag-name').textContent=S.agence.nom;
  const n=me()?.nom||'—';
@@ -1572,7 +1590,7 @@ function vReglages(){
   argent:['Argent','Modes de paiement, catégories de dépenses et objectifs de la semaine.',[modesCfgHTML(),K.cat,`<section class="card"><h3>Objectifs de la semaine</h3><p class="small muted" style="margin-top:0">${Object.entries(OBJ()).map(([k,v])=>`${{prospects:'Prospects',visites:'Visites',devis:'Devis',billets:'Billets',visas:'Visas',conv:'Conversion %'}[k]||k} : ${v}`).join(' · ')}</p><button data-act="objedit">Modifier les objectifs</button></section>`]],
   modules:['Modules','Activez ou coupez les parties de l\'application.',[K.mod]],
   notif:['Notifications et sécurité','',[notifCfgHTML(),K.secu]],
-  look:['Apparence','',[K.fx]],
+  look:['Apparence','Couleur de l\'agence, mode clair ou sombre, animations et effets.',[lookHTML(),K.fx]],
   abo:['Abonnement','',[K.abo]],
   backup:['Sauvegarde','',[K.backup]],
   compte:['Mon compte','',[K.compte]]
@@ -1586,11 +1604,18 @@ function vReglages(){
  ${g('Agence',[['agence','Mon agence',A.nom,'jour'],['taux','Taux du jour',A.taux?`1 $ = ${A.taux} CDF`:'Pas encore mis','argent'],['bur','Bureaux / succursales',BUR().length?pl(BUR().length,'bureau','bureaux'):'Un seul bureau','clients']])}
  ${g('Ventes',[['services','Services et tarifs',pl(S.typesServices.filter(t=>!t.off).length,'service','services'),'services'],['partenaires','Partenaires et systèmes',`${pl(S.partenaires.filter(p=>!p.off).length,'partenaire','partenaires')} · ${pl(S.systemes.filter(p=>!p.off).length,'système','systèmes')}`,'partenaires'],['visa','Types de visa',pl(VTYPES().length,'type','types'),'services'],['argent','Argent','Paiements, dépenses, objectifs','argent']])}
  ${g('Équipe',[['equipe','Équipe',pl(S.membres.filter(m=>m.actif!==false).length,'personne active','personnes actives'),'clients'],['taches','Tâches du jour','Par rôle','taches']])}
- ${g('Application',[['notif','Notifications et sécurité',(ns==='granted'?'Notifications activées':'Notifications pas activées')+(hasPin()?' · code PIN':''),'bell'],['modules','Modules','Sous-location, factures automatiques','reglages'],['look','Apparence','Effets visuels','reglages'],['backup','Sauvegarde','Fichier Excel','factures']])}
+ ${g('Application',[['notif','Notifications et sécurité',(ns==='granted'?'Notifications activées':'Notifications pas activées')+(hasPin()?' · code PIN':''),'bell'],['modules','Modules','Sous-location, factures automatiques','reglages'],['look','Apparence',(THEMES.find(t=>t[0]===(S.agence.couleur||'#0F766E'))||[0,'Couleur personnalisée'])[1]+' · '+({auto:'automatique',light:'clair',dark:'sombre'}[S.mode||'auto']),'reglages'],['backup','Sauvegarde','Fichier Excel','factures']])}
  ${isStandalone()?'':`<button class="rsrow" style="margin-top:14px;border-radius:18px;background:var(--card)" data-act="instopen"><span class="rsi"><img src="icon-192.png" alt="" style="width:32px;height:32px;border-radius:9px"></span><span class="rst"><b>Installer l'application</b><small>Sur l'écran d'accueil du téléphone ou de l'ordinateur</small></span><span class="rsc">›</span></button>`}
  ${g('Compte',[['abo','Abonnement',aboOf(S.abo).txt,'argent'],['compte','Mon compte',me()?.nom||'','clients']].filter(r=>r[0]!=='abo'||!S.isSuper))}
- </div><p class="small muted" style="text-align:center;margin-top:18px">Version 3.1 — 18 décembre 2026</p>`;
+ </div><p class="small muted" style="text-align:center;margin-top:18px">Version 3.2 — 18 décembre 2026</p>`;
 }
+function lookHTML(){const cur=(S.agence.couleur||'#0F766E').toUpperCase(),adm=isAdm(),seg=(k,cur,L)=>`<div class="seg" role="group">${L.map(([v,t])=>`<button class="${cur===v?'pri':''}" data-act="${k}" data-f="${v}" aria-pressed="${cur===v}">${t}</button>`).join('')}</div>`;
+ return`<section class="card"><h3>Couleur de l'agence</h3><p class="small muted" style="margin-top:0">${adm?"Elle s'applique à toute l'équipe, sur tous les téléphones : en-tête, boutons, onglets, graphiques, factures.":"Choisie par le gérant ou le propriétaire pour toute l'agence."}</p>
+ ${adm?`<div class="swatches">${THEMES.map(([c,n])=>`<button class="sw" data-act="color" data-c="${c}" aria-pressed="${cur===c}" aria-label="${n}"><i style="background:${c}"></i>${n}</button>`).join('')}<label class="sw" style="cursor:pointer"><i style="background:conic-gradient(red,orange,yellow,lime,cyan,blue,magenta,red)"></i>Autre<input type="color" id="col-custom" value="${esc(cur.toLowerCase())}" style="position:absolute;opacity:0;width:1px;height:1px"></label></div>`:''}
+ <div class="prev" aria-hidden="true"><div class="ph">${esc(S.agence.nom)}</div><div class="pb"><button class="pri" tabindex="-1">Bouton</button><span class="chip ok">Exemple</span><span style="color:var(--bt);font-weight:700">Lien</span></div></div>
+ ${adm&&S.agence.couleur?'<button class="ghost" style="margin-top:10px" data-act="color" data-c="">Revenir à la couleur d\'origine</button>':''}</section>
+ <section class="card"><h3>Mode d'affichage (cet appareil)</h3><p class="small muted" style="margin-top:0">Automatique suit le réglage du téléphone (clair le jour, sombre la nuit si activé).</p>${seg('mode',S.mode||'auto',[['auto','Automatique'],['light','Clair'],['dark','Sombre']])}</section>
+ <section class="card"><h3>Animations (cet appareil)</h3><p class="small muted" style="margin-top:0">Rapides ou Aucune rendent l'application plus légère sur les petits téléphones.</p>${seg('anim',S.anim||'normal',[['normal','Normales'],['fast','Rapides'],['off','Aucune']])}</section>`}
 function svcCfgHTML(){const L=S.typesServices.filter(t=>!t.off);return`<section class="card"><div class="row sp wrap"><h3>Nos services</h3><button class="pri" data-act="tsnew">+ Nouveau service</button></div><ul class="list">${L.map(t=>`<li class="row sp wrap"><div><b>${esc(t.nom)}</b><div class="small muted">${t.mm?'Mobile Money : dépôts et retraits':`Prix client ${t.prix!=null?money(t.prix):'—'} · coût ${t.cout!=null?money(t.cout):'—'}`}</div></div><div class="row"><button class="ghost" style="min-height:38px" data-act="tsedit" data-id="${esc(t.id)}">Modifier</button></div></li>`).join('')}</ul></section>`}
 function partCfgHTML(){const P=S.partenaires.filter(p=>!p.off),Y=S.systemes.filter(p=>!p.off);
  return`<section class="card"><div class="row sp wrap"><h3>Agences partenaires</h3><button class="pri" data-act="pcfg" data-id="">+ Nouveau partenaire</button></div><ul class="list">${P.map(p=>`<li class="row sp wrap"><div><b>${esc(p.nom)}</b><div class="small muted">${p.tel?esc(p.tel)+' · ':''}${Object.keys(p.bareme||{}).length} destination(s) au barème</div></div><button class="ghost" style="min-height:38px" data-act="pcfg" data-id="${esc(p.id)}">Modifier</button></li>`).join('')||'<li class="small muted">Aucun partenaire.</li>'}</ul></section>
@@ -1672,6 +1697,9 @@ document.addEventListener('click',e=>{
   case'mact':{const m=S.membres.find(x=>x.id===id),act=m.actif===false;callFn({action:'set_active',membre_id:id,actif:act}).then(()=>{toast(act?'Compte réactivé':'Compte désactivé');log(`${act?'Compte réactivé':'Compte désactivé'} : ${m.nom}`);save();reloadMembres()}).catch(e=>toast(e.message));return}
   case'more':{const v=navFor().slice(4),nu=unread().length;openDlg('Plus',`<div class="menu">${v.map(k=>`<button type="button" data-view="${k}"><span class="ic">${ico(k)}</span><b>${VIEWS[k]}</b>${k==='equipe'&&nu?`<i class="nbadge" style="position:static;margin-left:auto">${nu}</i>`:''}</button>`).join('')}</div>`,null);return}
   case'fx':S.fx=a.dataset.f;break;
+  case'mode':S.mode=a.dataset.f;break;
+  case'anim':S.anim=a.dataset.f;break;
+  case'color':{const c=a.dataset.c;if(c)S.agence.couleur=c;else delete S.agence.couleur;log('Couleur de l\'agence changée'+(c?' : '+((THEMES.find(t=>t[0]===c)||[0,c])[1]):' (origine)'));break}
   case'arrive':pointer('arrivee');return;
   case'pars':pointer('depart');return;
   case'presprint':{const d=D(),P=staff();openDlg(`Liste de présence — ${dLong(d)}`,`<p class="small" style="margin-top:0">${esc(S.agence.nom)} · ouverture ${esc(S.agence.ouverture)}, fermeture ${esc(S.agence.fermeture)}</p>${presTable(d,P,true)}<div class="acts"><button type="button" class="pri" data-act="print">Imprimer / PDF</button></div>`,null);return}
@@ -1807,6 +1835,7 @@ document.addEventListener('click',e=>{
 });
 function resizeImg(file,max,type){return new Promise((ok,ko)=>{const r=new FileReader();r.onerror=ko;r.onload=()=>{const im=new Image();im.onerror=ko;im.onload=()=>{const k=Math.min(1,max/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);ok(c.toDataURL(type,.82))};im.src=r.result};r.readAsDataURL(file)})}
 document.addEventListener('change',async e=>{
+ if(e.target.id==='col-custom'){const c=hexRgb(e.target.value);if(c){S.agence.couleur=e.target.value.toUpperCase();applyTheme(S.agence.couleur);save();render();toast('Couleur enregistrée pour toute l\'agence')}return}
  if(e.target.id==='bv'){S.bv=e.target.value;render();return}
  const up=e.target.dataset?.up;if(up){const f=e.target.files?.[0];if(!f)return;const b=S.billets.find(x=>x.id===up);toast('Envoi du fichier…');
   try{const d=await uploadDoc(f,up);b.docs=[...(b.docs||[]),d];log(`Billet joint — ${b.client}, ${b.trajet}`);save();render();toast('Billet enregistré')}catch(err){toast('Échec : '+(err.message||'réseau'))}return}
