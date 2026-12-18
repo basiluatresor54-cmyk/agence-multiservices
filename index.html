@@ -324,6 +324,10 @@ html.grad .bar i,html.glass .bar i{background:linear-gradient(90deg,rgb(var(--b)
 #undo{position:fixed;left:50%;bottom:calc(92px + env(safe-area-inset-bottom));transform:translate(-50%,30px);opacity:0;pointer-events:none;z-index:70;display:flex;align-items:center;gap:14px;padding:10px 10px 10px 18px;border-radius:99px;background:#111827;color:#fff;font-weight:600;box-shadow:0 12px 30px rgba(0,0,0,.3);transition:.25s}
 #undo.on{opacity:1;transform:translate(-50%,0);pointer-events:auto}#undo button{background:rgba(255,255,255,.16);color:#fff;border:0;min-height:36px;padding:4px 14px;border-radius:99px;font-weight:800}
 #recap.guide{cursor:default}#recap.guide .gprev2{background:rgba(255,255,255,.2);color:inherit;border:0}
+.fqr{width:74px;height:74px}.fqr svg,.tqr svg{width:100%;height:100%}.tqr{width:110px;height:110px;margin:6px auto}
+.ppscan{display:inline-flex;align-items:center;gap:6px;cursor:pointer}
+.inv.ticket{max-width:300px;margin:0 auto;font:13px/1.35 ui-monospace,Menlo,Consolas,monospace;color:#111;background:#fff;padding:12px;border-radius:10px}.ticket .tc{text-align:center}.ticket hr{border:0;border-top:1px dashed #999;margin:8px 0}.ticket .tl{display:flex;justify-content:space-between;gap:8px}.ticket .tt{font-size:16px}
+@media print{html.ptk .inv:not(.ticket){display:none!important}html.ptk .inv.ticket{max-width:none;width:58mm;padding:0;border-radius:0;font-size:11px}@page{margin:4mm}}
 h3.rsg{font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mu);margin:18px 6px 6px;font-weight:600}
 .rsl{background:var(--card);border-radius:18px;overflow:hidden}
 html.glass .rsl{background:var(--gl);backdrop-filter:blur(22px) saturate(1.6);-webkit-backdrop-filter:blur(22px) saturate(1.6);border:.5px solid var(--glb);box-shadow:var(--gls)}
@@ -497,9 +501,9 @@ function aboBanner(){if(S.isSuper||!isAdm())return'';const a=aboOf(S.abo);
  if(a.k==='essai')return`<section class="card" style="border:2px solid rgba(var(--b),.5)"><div class="row sp wrap"><div><b>Essai gratuit : ${a.j<=1?'dernier jour':'il reste '+a.j+' jours'}</b><div class="small muted">Ensuite ${PRIX()} $ par mois pour toute l'agence.</div></div><button class="pri" data-act="payer">Activer l'abonnement</button></div></section>`;
  if(a.k==='actif'&&!a.vie&&a.j<=5)return`<section class="card" style="border:2px solid var(--warn)"><div class="row sp wrap"><div><b>Abonnement : ${a.j<=1?'expire demain':'expire dans '+a.j+' jours'}</b><div class="small muted">Le ${esc(dFull(a.fin))}. Renouvelez pour ne pas être bloqué.</div></div><button class="pri" data-act="payer">Renouveler</button></div></section>`;
  return''}
-function net(ok){const n=$('#net');if(n)n.hidden=ok}
+function net(ok){const n=$('#net');if(!n)return;n.hidden=ok;if(!ok){const p=pendingCount();n.textContent=p?`Hors ligne — ${p} saisie${p>1?'s':''} en attente, envoyée${p>1?'s':''} au retour du réseau`:'Hors ligne — vos saisies seront envoyées au retour du réseau'}}
 function cacheLocal(){try{localStorage.setItem(CACHE,JSON.stringify({AID,S,snap}))}catch(e){}}
-const save=()=>{if(!S)return;try{localStorage.setItem(PREF,JSON.stringify({view:S.view,bf:S.bf,rd:S.rd,fx:S.fx,mode:S.mode,anim:S.anim,verre:S.verre,tod:S.tod,glow:S.glow,zoom:S.zoom,recap:S.recap,hide:S.hide}))}catch(e){}clearTimeout(syncT);syncT=setTimeout(sync,250)};
+const save=()=>{if(!S)return;if(!navigator.onLine)setTimeout(()=>net(false),300);try{localStorage.setItem(PREF,JSON.stringify({view:S.view,bf:S.bf,rd:S.rd,fx:S.fx,mode:S.mode,anim:S.anim,verre:S.verre,tod:S.tod,glow:S.glow,zoom:S.zoom,recap:S.recap,hide:S.hide}))}catch(e){}clearTimeout(syncT);syncT=setTimeout(sync,250)};
 async function sync(){
  if(!S||!AID)return;
  if(syncing){clearTimeout(syncT);syncT=setTimeout(sync,700);return}
@@ -633,6 +637,7 @@ function showLogin(msg='',mode='login'){
 }
 async function boot(){
  if(!sb){$('#main').innerHTML='<p class="empty">Impossible de charger l\'application. Vérifiez votre connexion puis rechargez la page.</p>';return}
+ {const vm=location.hash.match(/^#verif=([\w.-]+)/);if(vm){showVerif(vm[1]);return}}
  const{data:{session}}=await sb.auth.getSession();
  if(!session){showLogin('',location.hash==='#inscription'?'signup':'login');return}
  $('#main').innerHTML='<p class="empty">Chargement de votre agence…</p>';
@@ -673,7 +678,7 @@ function invHTML(f){const A=S.agence,t=facTot(f),r=t-num(f.paye);
  <p style="margin:14px 0 6px"><span style="color:#6b7280">Client :</span> <b>${esc(f.client)}</b>${f.tel?' · '+esc(f.tel):''}</p>
  <div class="scroll"><table><thead><tr><th>Désignation</th><th>Qté</th><th>Prix unit.</th><th>Total</th></tr></thead><tbody>${f.lignes.map(l=>`<tr><td>${esc(l.lib)}</td><td>${esc(l.qte)}</td><td>${money(l.pu)}</td><td>${money(num(l.qte)*num(l.pu))}</td></tr>`).join('')}</tbody></table></div>
  <div class="tot"><span>Total</span><b>${money(t)}</b><span style="color:#6b7280">Soit, au taux de 1 $ = ${num(f.taux).toLocaleString('fr-FR')} CDF</span><b>${Math.round(t*num(f.taux)).toLocaleString('fr-FR')} CDF</b><span>Payé (${esc(f.mode||'—')}${f.mode==='Chèque'?` n° ${esc(f.chqNum||'—')}, ${esc(f.chqBanque||'')}`:''})</span><b>${money(f.paye)}</b><span>${r>0?'Reste à payer':'Statut'}</span><b style="color:${r>0?'#dc2626':'#15803d'}">${r>0?money(r):'Payée'}</b></div>
- <p style="color:#6b7280;font-size:13px;margin:14px 0 0">Merci de votre confiance · facture établie par ${esc(nameOf(f.par))}</p></div>`}
+ <div class="row sp" style="margin-top:14px;align-items:flex-end;gap:12px"><p style="color:#6b7280;font-size:13px;margin:0">Merci de votre confiance · facture établie par ${esc(nameOf(f.par))}</p><div style="text-align:center;flex:none"><div id="fqr" class="fqr"></div><small style="color:#6b7280;font-size:10px">Vérifier la facture</small></div></div></div>`}
 function invText(f){const A=S.agence,t=facTot(f),r=t-num(f.paye);
  return`FACTURE ${f.num} — ${A.nom}\n${A.adresse}${telsOf(A).length?'\n'+telsTxt(A):''}${mailsOf(A).length?'\n'+mailsOf(A).join(' · '):''}\nDate : ${dShort(f.date)} ${f.date.slice(0,4)}\nClient : ${f.client}\n${f.lignes.map(l=>`• ${l.lib} : ${l.qte} × ${money(l.pu)} = ${money(num(l.qte)*num(l.pu))}`).join('\n')}\nTotal : ${money(t)} (${Math.round(t*num(f.taux)).toLocaleString('fr-FR')} CDF au taux de ${num(f.taux).toLocaleString('fr-FR')})\nPayé : ${money(f.paye)} (${f.mode||'—'}${f.mode==='Chèque'?' n° '+(f.chqNum||'')+' '+(f.chqBanque||''):''})\n${r>0?'Reste à payer : '+money(r):'Facture payée'}\nMerci de votre confiance.`}
 function chequeList(){const l=[];
@@ -719,6 +724,7 @@ const val=id=>dform.querySelector('#'+id)?.value??'';
 /* ---------- navigation ---------- */
 const VIEWS={equipe:'Équipe',prospects:'Prospects',argent:'Argent',clients:'Clients',admin:'Agences',jour:"Aujourd'hui",billets:'Billets',services:'Services',locataires:'Locataires',factures:'Factures',partenaires:'Partenaires',taches:'Tâches',rapports:'Rapports',reglages:'Réglages'};
 const IC={
+ cam:'<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>',
  search:'<circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/>',
  equipe:'<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/><path d="M8.5 11h7M8.5 14.5h4"/>',
  bell:'<path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/>',
@@ -962,6 +968,7 @@ function openBillet(b0,preset={}){
  const body=`<div class="f2">
  <div><label for="f-client">Client</label><input id="f-client" required value="${esc(b.client)}" list="cli-list" autocomplete="off"><datalist id="cli-list">${clientsAll().slice(0,400).map(c=>`<option value="${esc(c.nom)}">${esc(c.tel)}</option>`).join('')}</datalist></div>
  <div><label for="f-tel">WhatsApp du client</label><input id="f-tel" inputmode="tel" value="${esc(b.tel)}"></div>
+ <div><label for="f-pp">N° de passeport</label><input id="f-pp" value="${esc(b.passeport||'')}" autocomplete="off"></div><div><label for="f-px">Expiration du passeport</label><input id="f-px" type="date" value="${esc(b.passExp||'')}"></div><div style="grid-column:1/-1">${ppBtn('billet')}</div>
  <div><label for="f-trajet">Trajet</label><input id="f-trajet" placeholder="FIH-KGA" value="${esc(b.trajet)}" required></div>
  <div><label for="f-comp">Compagnie</label><input id="f-comp" value="${esc(b.compagnie)}"></div>
  <div><label for="f-canal">Vendu par</label><select id="f-canal">${S.partenaires.filter(p=>!p.off||'p:'+p.id===cv).map(p=>opt('p:'+p.id,'Partenaire · '+p.nom,cv)).join('')}${S.systemes.filter(p=>!p.off||'s:'+p.id===cv).map(s=>opt('s:'+s.id,'Système · '+s.nom,cv)).join('')}</select></div>
@@ -979,7 +986,7 @@ function openBillet(b0,preset={}){
  <div><label for="f-vol">N° de vol</label><input id="f-vol" value="${esc(b.vol)}"></div>
  <div><label for="f-dep">Départ (date et heure)</label><input id="f-dep" type="datetime-local" value="${esc(b.depart)}"></div>
  </div><p id="f-sum" class="card small"></p>`;
- const read=()=>{const[c,id]=val('f-canal').split(':');return{...b,client:val('f-client').trim(),tel:val('f-tel').trim(),trajet:val('f-trajet').trim().toUpperCase(),compagnie:val('f-comp').trim(),canal:c,canalId:id,statut:val('f-statut'),tarif:num(val('f-tarif')),fees:num(val('f-fees')),commission:c==='p'?num(val('f-com')):0,paye:num(val('f-paye')),apporteurId:val('f-app'),agentId:val('f-agent')||b.agentId,pnr:val('f-pnr').trim().toUpperCase(),mode:val('f-mode'),chqNum:val('f-chn').trim(),chqBanque:val('f-chb').trim(),vol:val('f-vol').trim().toUpperCase(),depart:val('f-dep')}};
+ const read=()=>{const[c,id]=val('f-canal').split(':');return{...b,client:val('f-client').trim(),tel:val('f-tel').trim(),passeport:val('f-pp').trim().toUpperCase(),passExp:val('f-px'),trajet:val('f-trajet').trim().toUpperCase(),compagnie:val('f-comp').trim(),canal:c,canalId:id,statut:val('f-statut'),tarif:num(val('f-tarif')),fees:num(val('f-fees')),commission:c==='p'?num(val('f-com')):0,paye:num(val('f-paye')),apporteurId:val('f-app'),agentId:val('f-agent')||b.agentId,pnr:val('f-pnr').trim().toUpperCase(),mode:val('f-mode'),chqNum:val('f-chn').trim(),chqBanque:val('f-chb').trim(),vol:val('f-vol').trim().toUpperCase(),depart:val('f-dep')}};
  const live=()=>{
   const x=read(),com=dform.querySelector('#f-com');let note='';
   {const ti=dform.querySelector('#f-tel');if(!ti.value){const c=clientsAll().find(c=>c.nom.toLowerCase()===x.client.toLowerCase()&&c.tel);if(c)ti.value=c.tel}}dform.querySelectorAll('.chq').forEach(e=>e.hidden=x.mode!=='Chèque');
@@ -1050,7 +1057,7 @@ function vFactures(){
  <div class="small muted">${esc(f.client)} · ${esc(dShort(f.date))} · ${esc(f.mode||'')}</div><div class="nums"><span>Total <b>${money(t)}</b></span><span class="muted">${Math.round(t*num(f.taux)).toLocaleString('fr-FR')} CDF</span></div>
  <div class="acts"><button class="pri" data-act="fview" data-id="${f.id}">Voir la facture</button>${f.tel?`<a class="btn" href="${esc(wa(f.tel,invText(f)))}" target="_blank" rel="noopener">${ico('wa')}Envoyer</a>`:''}</div></article>`}).join('')||`<div class="empty cta"><span>Aucune facture pour le moment. Vous pouvez aussi en créer depuis un billet émis ou un service.</span>${!isOwn()?`<button class="pri" data-act="fnew">${ico('factures')} Nouvelle facture</button>`:''}</div>`}</div>`;
 }
-function showFacture(f){openDlg('Facture '+f.num,invHTML(f)+`<div class="acts"><button type="button" data-act="copy" data-t="${esc(invText(f))}">Copier pour WhatsApp</button>${f.tel?`<a class="btn" href="${esc(wa(f.tel,invText(f)))}" target="_blank" rel="noopener">${ico('wa')}Envoyer au client</a>`:''}</div><button type="button" data-act="print">Imprimer / PDF</button><p class="small muted">« Imprimer / PDF » permet aussi d'enregistrer la facture en PDF (choisir « Enregistrer en PDF »).</p>`,null)}
+function showFacture(f){openDlg('Facture '+f.num,invHTML(f)+`<div class="acts"><button type="button" data-act="copy" data-t="${esc(invText(f))}">Copier pour WhatsApp</button>${f.tel?`<a class="btn" href="${esc(wa(f.tel,invText(f)))}" target="_blank" rel="noopener">${ico('wa')}Envoyer au client</a>`:''}</div><div class="acts"><button type="button" data-act="print">Imprimer / PDF</button><button type="button" data-act="ticket" data-id="${esc(f.id)}">Ticket de caisse (58 mm)</button></div><p class="small muted">« Imprimer / PDF » permet aussi d'enregistrer la facture en PDF (choisir « Enregistrer en PDF »). Le code QR permet au client ou à l'ambassade de vérifier la facture.</p>`,null);ensureCode(f);qrInto('#fqr',verifURL(f))}
 function openFacture(){
  const ln=i=>`<div class="f2"><div><label for="l-lib${i}">Désignation ${i+1}</label><input id="l-lib${i}" ${i?'':'required'} list="tarifs"></div><div class="f2"><div><label for="l-q${i}">Qté</label><input id="l-q${i}" type="number" min="0" value="${i?'':'1'}" inputmode="numeric"></div><div><label for="l-p${i}">Prix unit. ($)</label><input id="l-p${i}" type="number" min="0" step="0.01" inputmode="decimal"></div></div></div>`;
  const body=`<datalist id="tarifs">${S.typesServices.filter(t=>!t.mm).map(t=>`<option value="${esc(t.nom)}">`).join('')}</datalist>
@@ -1383,6 +1390,45 @@ const HELP={jour:['L\'accueil du jour','« J\'arrive », « Je sors », « Je pa
 function openHelp(){const h=HELP[S.view]||HELP.jour,[t,...L]=h;
  openDlg('Aide — '+t,`<ul class="list">${L.map(x=>`<li>${esc(x)}</li>`).join('')}</ul><p class="small muted">Sur ordinateur : / pour chercher, N pour ajouter, 1 à 9 pour changer de page, ? pour cette aide.</p><div class="acts"><button type="button" data-act="guide">Revoir le guide</button><a class="btn" href="${esc(wa(supportTel(),'Bonjour BASILUA TECH, j\'ai une question sur l\'application ('+S.agence.nom+') :'))}" target="_blank" rel="noopener">${ico('wa')}Écrire au support</a></div>`,null)}
 
+/* ---------- PASSEPORT (lecture de la bande MRZ avec la caméra) ---------- */
+function mrzParse(txt){const L=String(txt||'').toUpperCase().replace(/[«‹]/g,'<').replace(/ /g,'').split(/\n+/).map(l=>l.replace(/[^A-Z0-9<]/g,'')).filter(l=>l.length>=30);
+ let i=L.findIndex(l=>/^P[A-Z<]/.test(l)&&l.includes('<<'));if(i<0||!L[i+1])return null;const a=L[i].padEnd(44,'<').slice(0,44),b=L[i+1].padEnd(44,'<').slice(0,44);
+ const fix=s=>s.replace(/O/g,'0').replace(/[IL]/g,'1').replace(/S/g,'5').replace(/B/g,'8');
+ const names=a.slice(5).split('<<'),nom=(names[0]||'').replace(/</g,' ').trim(),pre=(names.slice(1).join(' ')||'').replace(/</g,' ').replace(/\s+/g,' ').trim();
+ const yy=s=>{const d=fix(s);if(!/^\d{6}$/.test(d))return'';let y=+d.slice(0,2);return`${y}-${d.slice(2,4)}-${d.slice(4,6)}`};
+ const birth=yy(b.slice(13,19)),exp=yy(b.slice(21,27));const Y=(s,fut)=>{if(!s)return'';const y=+s.slice(0,2),c=new Date().getFullYear()%100;return((fut?(y<=c+20?2000:1900):(y>c?1900:2000))+y)+s.slice(2)};
+ return{nom,prenom:pre,client:(pre+' '+nom).trim(),passeport:b.slice(0,9).replace(/</g,''),nat:b.slice(10,13).replace(/</g,''),naissance:Y(birth,false),sexe:b[20]==='F'?'F':b[20]==='M'?'M':'',expiration:Y(exp,true),pays:a.slice(2,5).replace(/</g,'')}}
+function loadOCR(){return window.Tesseract?Promise.resolve(window.Tesseract):new Promise((ok,ko)=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';s.onload=()=>ok(window.Tesseract);s.onerror=()=>ko(new Error('Lecteur indisponible'));document.head.appendChild(s)})}
+async function scanPassport(file){toast('Lecture du passeport… (quelques secondes)');
+ const url=await new Promise((ok,ko)=>{const r=new FileReader();r.onload=()=>ok(r.result);r.onerror=ko;r.readAsDataURL(file)});const im=await new Promise((ok,ko)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=ko;i.src=url});
+ const W=Math.min(1800,im.width),k=W/im.width,H=Math.round(im.height*k),c=document.createElement('canvas'),y0=Math.round(H*.62);c.width=W;c.height=H-y0;const g=c.getContext('2d');g.filter='grayscale(1) contrast(1.6)';g.drawImage(im,0,-y0,W,H);
+ const T=await loadOCR(),w=await T.createWorker('eng');await w.setParameters({tessedit_char_whitelist:'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789<'});const{data}=await w.recognize(c);await w.terminate();
+ let m=mrzParse(data.text);if(!m){const c2=document.createElement('canvas');c2.width=W;c2.height=H;const g2=c2.getContext('2d');g2.filter='grayscale(1) contrast(1.6)';g2.drawImage(im,0,0,W,H);const w2=await T.createWorker('eng');await w2.setParameters({tessedit_char_whitelist:'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789<'});const r2=await w2.recognize(c2);await w2.terminate();m=mrzParse(r2.data.text)}
+ return m}
+function ppFill(m,ids){if(!m){toast("Bande du passeport illisible : reprenez la photo bien à plat, avec les 2 lignes du bas nettes");return}
+ const set=(id,v)=>{const e=dform.querySelector('#'+id);if(e&&v)e.value=v};set(ids.client,m.client);set(ids.pp,m.passeport);set(ids.exp,m.expiration);
+ const left=m.expiration?Math.round((parseD(m.expiration)-parseD(today()))/864e5):999;toast(left<0?'Attention : passeport EXPIRÉ':left<183?`Attention : passeport valable encore ${Math.max(0,Math.round(left/30))} mois seulement`:`Passeport lu : ${m.client} — vérifiez avant d'enregistrer`)}
+const ppBtn=t=>`<label class="btn ghost ppscan" style="margin-top:8px"><input type="file" accept="image/*" capture="environment" data-pp="${t}" hidden>${ico('cam')} Scanner le passeport</label>`;
+/* ---------- QR code et ticket de caisse ---------- */
+function loadQR(){return window.qrcode?Promise.resolve(window.qrcode):new Promise((ok,ko)=>{const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js';s.onload=()=>ok(window.qrcode);s.onerror=()=>ko(new Error('QR indisponible'));document.head.appendChild(s)})}
+const verifURL=f=>`${location.origin}${location.pathname}#verif=${AID}.${f.id}.${f.code}`;
+async function qrInto(sel,text){try{const Q=await loadQR(),q=Q(0,'M');q.addData(text);q.make();const el=document.querySelector(sel);if(el)el.innerHTML=q.createSvgTag({cellSize:3,margin:0,scalable:true})}catch(_){}}
+function ensureCode(f){if(!f.code){f.code=Math.random().toString(36).slice(2,10);save()}return f.code}
+function ticketHTML(f){const A=S.agence,t=facTot(f),r=t-num(f.paye);
+ return`<div class="inv ticket"><div class="tc"><b style="font-size:15px">${esc(A.nom)}</b><br>${esc(A.adresse||'')}${telsOf(A).length?'<br>'+esc(telsOf(A).map(x=>x.num).join(' / ')):''}</div><hr>
+ <div>Facture ${esc(f.num)}<br>${esc(dShort(f.date))} ${esc(f.date.slice(0,4))} · ${esc(f.heure||'')}<br>Client : ${esc(f.client)}</div><hr>
+ ${f.lignes.map(l=>`<div class="tl"><span>${esc(l.lib)}${num(l.qte)!==1?` ×${esc(l.qte)}`:''}</span><b>${money(num(l.qte)*num(l.pu))}</b></div>`).join('')}<hr>
+ <div class="tl tt"><span>TOTAL</span><b>${money(t)}</b></div><div class="tl"><span>${Math.round(t*num(f.taux)).toLocaleString('fr-FR')} CDF</span><span></span></div><div class="tl"><span>Payé (${esc(f.mode||'—')})</span><b>${money(f.paye)}</b></div>${r>0.004?`<div class="tl"><span>Reste</span><b>${money(r)}</b></div>`:''}<hr>
+ <div class="tc"><div id="tqr" class="tqr"></div><small>Scannez pour vérifier la facture</small><br>Merci de votre confiance !</div></div>`}
+function showTicket(f){ensureCode(f);openDlg('Ticket de caisse',ticketHTML(f)+`<button type="button" class="pri" data-act="printt" style="margin-top:10px;width:100%">Imprimer le ticket (58 mm)</button><p class="small muted">Pour les petites imprimantes de caisse. Choisissez l'imprimante ticket dans la fenêtre d'impression.</p>`,null);qrInto('#tqr',verifURL(f))}
+async function showVerif(code){const[aid,fid,c]=code.split('.');const box=$('#main');$('#nav').hidden=true;$('#fab').hidden=true;
+ box.innerHTML=`<div style="max-width:460px;margin:8vh auto 0;text-align:center"><img src="icon-512.png" class="applogo" alt=""><h2 class="lt">Vérification de facture</h2><div id="vres" class="card"><p class="muted">Vérification…</p></div><p class="small muted" style="margin-top:14px">Service de vérification BASILUA TECH</p></div>`;
+ try{const{data,error}=await sb.rpc('verif_facture',{a:aid,fid,code:c});if(error)throw error;const r=Array.isArray(data)?data[0]:data;
+  $('#vres').innerHTML=r?`<p style="font-size:42px;margin:0;color:var(--ok)">✓</p><h3 style="margin:4px 0">Facture authentique</h3><p><b>${esc(r.num)}</b> · ${esc(r.agence)}<br>Date : ${esc(r.date)}<br>Client : ${esc(r.client)}<br>Total : <b>${esc(money(r.total))}</b></p>`:`<p style="font-size:42px;margin:0;color:var(--bad)">✗</p><h3>Facture introuvable</h3><p class="muted">Cette facture n'existe pas ou a été modifiée. Contactez l'agence.</p>`}
+ catch(_){$('#vres').innerHTML='<p class="muted">Vérification impossible pour le moment. Réessayez plus tard.</p>'}}
+/* ---------- hors ligne : saisies en attente ---------- */
+function pendingCount(){if(!S)return 0;let n=0;for(const[k,arr]of Object.entries(KINDS))for(const o of S[arr]||[]){if(snap[k+':'+o.id]!==JSON.stringify(o))n++}return n}
+
 /* ---------- CONTRÔLE ---------- */
 function applyDemande(q){const b=S.billets.find(x=>'b:'+x.id===q.ref);if(!b)return;
  if(q.type==='annulation'){b.statut='annule';b.motifAnnul=q.motif}
@@ -1498,11 +1544,12 @@ function openVisa(v0){const n=!v0,v=v0?{...v0}:{id:uid(),date:today(),client:'',
  <div><label for="v-ty">Type de visa</label><select id="v-ty">${VTYPES().map(t=>`<option value="${esc(t.id)}" ${t.id===v.typeId?'selected':''}>${esc(t.nom)}</option>`).join('')}</select></div><div><label for="v-py">Pays</label><input id="v-py" value="${esc(v.pays)}" placeholder="Ex. France, Espagne"></div>
  <div><label for="v-fr">Frais de l'agence ($)</label><input id="v-fr" type="number" min="0" step="0.01" value="${esc(v.frais)}"></div><div><label for="v-co">Frais consulaires ($)</label><input id="v-co" type="number" min="0" step="0.01" value="${esc(v.consulaire)}"></div>
  <div><label for="v-pa">Payé par le client ($)</label><input id="v-pa" type="number" min="0" step="0.01" value="${esc(v.paye)}"></div><div><label for="v-mo">Mode de paiement</label><select id="v-mo">${MODES().map(m=>`<option ${m===v.mode?'selected':''}>${m}</option>`).join('')}</select></div>
- <div><label for="v-rd">Rendez-vous (date et heure)</label><input id="v-rd" type="datetime-local" value="${esc(v.rdv)}"></div></div><label for="v-no">Note</label><input id="v-no" value="${esc(v.note||'')}">
+ <div><label for="v-rd">Rendez-vous (date et heure)</label><input id="v-rd" type="datetime-local" value="${esc(v.rdv)}"></div>
+ <div><label for="v-pp">N° de passeport</label><input id="v-pp" value="${esc(v.passeport||'')}" autocomplete="off"></div><div><label for="v-px">Expiration du passeport</label><input id="v-px" type="date" value="${esc(v.passExp||'')}"></div></div>${ppBtn('visa')}<label for="v-no">Note</label><input id="v-no" value="${esc(v.note||'')}">
  <p class="small muted">L'agence aide le client mais ne garantit jamais l'obtention du visa.</p>`;
  let lt=v.typeId;
  openDlg(n?'Nouveau dossier visa':'Modifier le dossier',body,'Enregistrer',()=>{const cl=val('v-cl').trim();if(!cl){toast('Client obligatoire');return false}
-  const x={...v,client:cl,tel:val('v-tl').trim(),typeId:val('v-ty'),pays:val('v-py').trim(),frais:num(val('v-fr')),consulaire:num(val('v-co')),paye:num(val('v-pa')),mode:val('v-mo'),rdv:val('v-rd'),note:val('v-no').trim()};
+  const x={...v,client:cl,tel:val('v-tl').trim(),typeId:val('v-ty'),pays:val('v-py').trim(),frais:num(val('v-fr')),consulaire:num(val('v-co')),paye:num(val('v-pa')),mode:val('v-mo'),rdv:val('v-rd'),note:val('v-no').trim(),passeport:val('v-pp').trim().toUpperCase(),passExp:val('v-px')};
   S.visas=S.visas||[];const i=S.visas.findIndex(y=>y.id===x.id);if(i>=0)S.visas[i]=x;else S.visas.push(x);log(n?`Nouveau dossier visa — ${x.client}, ${vtype(x.typeId).nom}`:`Dossier visa modifié — ${x.client}`);
   if(n&&x.frais>0&&autoFac())setTimeout(()=>{const t=vtype(x.typeId);newFacture({client:x.client,tel:x.tel,lignes:[{lib:`Frais de service — ${t.nom}${x.pays?' ('+x.pays+')':''}`,qte:1,pu:x.frais}].concat(x.consulaire?[{lib:'Frais consulaires',qte:1,pu:x.consulaire}]:[]),paye:x.paye,mode:x.mode,ref:'v:'+x.id}).then(f=>{render();toast('Facture '+f.num+' créée automatiquement')}).catch(()=>{})},50);
  },()=>{const t=vtype(val('v-ty'));if(t.id!==lt){lt=t.id;dform.querySelector('#v-fr').value=t.frais??'';dform.querySelector('#v-co').value=t.consulaire??''}
@@ -1912,7 +1959,7 @@ function vReglages(){
  ${g('Application',[['notif','Notifications et sécurité',(ns==='granted'?'Notifications activées':'Notifications pas activées')+(hasPin()?' · code PIN':''),'bell'],['modules','Modules','Sous-location, factures automatiques','reglages'],['look','Personnaliser',([...THEMES,...THEMES2].find(t=>t[0]===(S.agence.couleur||'#0F766E'))||[0,'Couleur personnalisée'])[1]+(S.agence.police?' · '+S.agence.police:'')+' · '+({auto:'automatique',light:'clair',dark:'sombre'}[S.mode||'auto']),'reglages'],['backup','Importer et sauvegarder','Import Excel, copie de sauvegarde','factures']])}
  ${isStandalone()?'':`<button class="rsrow" style="margin-top:14px;border-radius:18px;background:var(--card)" data-act="instopen"><span class="rsi"><img src="icon-192.png" alt="" style="width:32px;height:32px;border-radius:9px"></span><span class="rst"><b>Installer l'application</b><small>Sur l'écran d'accueil du téléphone ou de l'ordinateur</small></span><span class="rsc">›</span></button>`}
  ${g('Compte',[['abo','Abonnement',aboOf(S.abo).txt,'argent'],['compte','Mon compte',me()?.nom||'','clients']].filter(r=>r[0]!=='abo'||!S.isSuper))}
- </div><p class="small muted" style="text-align:center;margin-top:18px">Version 3.8 — 18 décembre 2026</p>`;
+ </div><p class="small muted" style="text-align:center;margin-top:18px">Version 3.9 — 18 décembre 2026</p>`;
 }
 function lookHTML(){const cur=(S.agence.couleur||'#0F766E').toUpperCase(),adm=isAdm(),seg=(k,cur,L)=>`<div class="seg" role="group">${L.map(([v,t])=>`<button class="${cur===v?'pri':''}" data-act="${k}" data-f="${v}" aria-pressed="${cur===v}">${t}</button>`).join('')}</div>`;
  return`<section class="card"><h3>Couleur de l'agence</h3><p class="small muted" style="margin-top:0">${adm?"Elle s'applique à toute l'équipe, sur tous les téléphones : en-tête, boutons, onglets, graphiques, factures.":"Choisie par le gérant ou le propriétaire pour toute l'agence."}</p>
@@ -2067,6 +2114,8 @@ document.addEventListener('click',e=>{
   case'rmrow':{const box=a.closest('#a-tels,#a-mails'),r=a.closest('.mrow');if(box&&box.children.length>1)r.remove();else r.querySelectorAll('input').forEach(i=>i.value='');return}
   case'import':openImport(a.dataset.f);return;
   case'search':openSearch();return;
+  case'ticket':{const f=S.factures.find(x=>x.id===id);if(f)showTicket(f);return}
+  case'printt':document.documentElement.classList.add('ptk');window.print();setTimeout(()=>document.documentElement.classList.remove('ptk'),800);return;
   case'sgo':sgo(id);return;
   case'help':openHelp();return;
   case'guide':dlg.close();showGuide();return;
@@ -2167,6 +2216,7 @@ function resizeImg(file,max,type){return new Promise((ok,ko)=>{const r=new FileR
 document.addEventListener('change',async e=>{
  if(e.target.id==='col-custom'){const c=hexRgb(e.target.value);if(c){delete S.agence.grad;S.agence.couleur=e.target.value.toUpperCase();applyTheme(S.agence.couleur);save();render();toast('Couleur enregistrée pour toute l\'agence')}return}
  if(e.target.id==='bv'){S.bv=e.target.value;render();return}
+ if(e.target.dataset?.pp){const f=e.target.files?.[0];if(!f)return;const t=e.target.dataset.pp;try{const m=await scanPassport(f);ppFill(m,t==='visa'?{client:'v-cl',pp:'v-pp',exp:'v-px'}:{client:'f-client',pp:'f-pp',exp:'f-px'})}catch(err){toast('Lecture impossible : '+(err.message||'réseau'))}e.target.value='';return}
  const up=e.target.dataset?.up;if(up){const f=e.target.files?.[0];if(!f)return;const b=S.billets.find(x=>x.id===up);toast('Envoi du fichier…');
   try{const d=await uploadDoc(f,up);b.docs=[...(b.docs||[]),d];log(`Billet joint — ${b.client}, ${b.trajet}`);save();render();toast('Billet enregistré')}catch(err){toast('Échec : '+(err.message||'réseau'))}return}
  if(e.target.id==='dpick'){const v=e.target.value;if(v){S.day=v>=today()?'':v;loadDay(v);render()}return}
