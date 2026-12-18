@@ -445,7 +445,7 @@ async function loadAll(){
  snap={};
  for(const r of recs){S[KINDS[r.kind]].push(r.data);snap[r.kind+':'+r.id]=JSON.stringify(r.data)}
  snap.__set=JSON.stringify(settingsObj());
- net(true);subscribe();render();cacheLocal();
+ net(true);subscribe();{const m=location.hash.match(/^#v=([\w:]+)/);if(m){const[vw,sub]=m[1].split(':');if(vw==='equipe')S.eqf=sub||'msg';S.view=vw;history.replaceState(null,'',location.pathname)}}render();cacheLocal();
 }
 const typing=()=>{const a=document.activeElement;return!!a&&$('#main').contains(a)&&/INPUT|TEXTAREA|SELECT/.test(a.tagName)};
 function later(){if(dlg.open||typing()){pendingRender=true;return}render()}
@@ -459,9 +459,16 @@ function subscribe(){
   .subscribe();
 }
 addEventListener('pointerdown',()=>{try{if(S&&me()&&'Notification'in window&&Notification.permission==='default'&&!sessionStorage.getItem('agence_ms_nask')){sessionStorage.setItem('agence_ms_nask','1');Notification.requestPermission().then(()=>{if(S.view==='reglages')render()})}}catch(_){}},true);
+let swReg=null;
+if('serviceWorker'in navigator&&(location.protocol==='https:'||location.hostname==='localhost')){navigator.serviceWorker.register('sw.js').then(r=>{swReg=r}).catch(()=>{});navigator.serviceWorker.addEventListener('message',e=>{if(e.data&&e.data.nav)goView(e.data.nav)})}
+function goView(v){if(!S)return;const[vw,sub]=String(v).split(':');if(vw==='equipe')S.eqf=sub||'msg';if(dlg.open)dlg.close();S.view=vw;save();render();scrollTo(0,0)}
+function sysNotif(title,body,o={}){if(!('Notification'in window)||Notification.permission!=='granted')return;const opt={body,icon:'icon-192.png',badge:'icon-192.png',tag:o.tag,data:{view:o.view||'jour'},requireInteraction:!!o.urgent,vibrate:o.urgent?[200,100,200]:undefined};
+ const fb=()=>{try{const n=new Notification(title,opt);n.onclick=()=>{try{window.focus()}catch(_){}n.close();goView(o.view||'jour')}}catch(_){}};
+ if(swReg&&swReg.showNotification)swReg.showNotification(title,opt).catch(fb);else if(navigator.serviceWorker?.ready&&location.protocol==='https:')navigator.serviceWorker.ready.then(r=>r.showNotification(title,opt)).catch(fb);else fb()}
+const notifView=r=>r.kind==='message'?'equipe:msg':r.kind==='presence'?'equipe:pres':r.kind==='objectif'?'equipe:obj':r.kind==='tache'?'taches':'jour';
 function notifyRec(r){try{if(r.updated_by&&me()?.userId&&r.updated_by===me().userId)return;if(snap[r.kind+':'+r.id])return;
  let t='';if(r.kind==='presence'&&isAdm()&&r.data.pid!==S.me&&r.data.date===today()){const x=r.data,n=nameOf(x.pid),l=mins(x.heure)-mins(S.agence.ouverture);t=x.type==='arrivee'?`${n} est arrivé(e) au bureau à ${x.heure}${l>10?` — ${l} min de retard`:''}`:x.type==='depart'?`${n} est parti(e) du bureau à ${x.heure}`:x.type==='sortie'?`${n} est sorti(e) à ${x.heure} : ${x.motif||''} — ${x.lieu||''}${x.retourPrevu?` (retour prévu ${x.retourPrevu})`:''}`:x.type==='retour'?`${n} est de retour au bureau à ${x.heure}`:''}else if(r.kind==='fil'&&isAdm()&&/^(Arrivée au bureau|Départ du bureau|Sortie :|De retour)/.test(r.data.txt||''))t='';else if(r.kind==='fil'&&isAdm())t=`${nameOf(r.data.pid)} — ${r.data.txt}`;else if(r.kind==='demande'&&isAdm())t=`Nouvelle demande de ${r.data.type} à valider`;else if(r.kind==='message'&&r.data.type!=='lu'&&r.data.de!==S.me&&msgFor(r.data,S.me))t=`${MSGT[r.data.type]} — ${nameOf(r.data.de)} : ${r.data.titre||r.data.txt}`;else if(r.kind==='message'&&r.data.type==='lu'&&r.data.rep&&(S.messages||[]).some(m=>m.id===r.data.ref&&m.de===S.me))t=`${nameOf(r.data.pid)} : ${r.data.rep==='oui'?'sera à la réunion':'ne pourra pas venir à la réunion'}`;else if(r.kind==='objectif'&&r.data.pid===S.me)t='Vos objectifs de la semaine ont été fixés';else if(r.kind==='tache'&&!r.data.tpl&&(r.data.pid===S.me||r.data.pid==='equipe'))t=`Nouvelle tâche : ${r.data.titre}`;
- if(!t)return;toast(t);const urg=r.kind==='message'&&r.data.type==='alerte';if(urg&&navigator.vibrate)navigator.vibrate([200,100,200]);if('Notification'in window&&Notification.permission==='granted'&&(document.hidden||urg))new Notification((urg?'ALERTE — ':'')+S.agence.nom,{body:t,icon:'icon-192.png',tag:r.id,requireInteraction:urg})}catch(_){}}
+ if(!t)return;toast(t);const urg=r.kind==='message'&&r.data.type==='alerte';if(urg&&navigator.vibrate)navigator.vibrate([200,100,200]);if(document.hidden||urg)sysNotif((urg?'ALERTE — ':'')+S.agence.nom,t,{tag:r.id,view:notifView(r),urgent:urg})}catch(_){}}
 async function callFn(body){
  const{data,error}=await sb.functions.invoke('agence-auth',{body});
  if(error){let m='Erreur de connexion, réessayez.';try{const j=await error.context.json();if(j?.error)m=j.error}catch(_){}throw new Error(m)}
@@ -1545,7 +1552,7 @@ function vReglages(){
  ${g('Équipe',[['equipe','Équipe',pl(S.membres.filter(m=>m.actif!==false).length,'personne active','personnes actives'),'clients'],['taches','Tâches du jour','Par rôle','taches']])}
  ${g('Application',[['notif','Notifications et sécurité',(ns==='granted'?'Notifications activées':'Notifications pas activées')+(hasPin()?' · code PIN':''),'bell'],['modules','Modules','Sous-location, factures automatiques','reglages'],['look','Apparence','Effets visuels','reglages'],['backup','Sauvegarde','Fichier Excel','factures']])}
  ${g('Compte',[['abo','Abonnement',aboOf(S.abo).txt,'argent'],['compte','Mon compte',me()?.nom||'','clients']].filter(r=>r[0]!=='abo'||!S.isSuper))}
- </div><p class="small muted" style="text-align:center;margin-top:18px">Version 2.7 — 18 décembre 2026</p>`;
+ </div><p class="small muted" style="text-align:center;margin-top:18px">Version 2.8 — 18 décembre 2026</p>`;
 }
 function svcCfgHTML(){const L=S.typesServices.filter(t=>!t.off);return`<section class="card"><div class="row sp wrap"><h3>Nos services</h3><button class="pri" data-act="tsnew">+ Nouveau service</button></div><ul class="list">${L.map(t=>`<li class="row sp wrap"><div><b>${esc(t.nom)}</b><div class="small muted">${t.mm?'Mobile Money : dépôts et retraits':`Prix client ${t.prix!=null?money(t.prix):'—'} · coût ${t.cout!=null?money(t.cout):'—'}`}</div></div><div class="row"><button class="ghost" style="min-height:38px" data-act="tsedit" data-id="${esc(t.id)}">Modifier</button></div></li>`).join('')}</ul></section>`}
 function partCfgHTML(){const P=S.partenaires.filter(p=>!p.off),Y=S.systemes.filter(p=>!p.off);
@@ -1670,7 +1677,7 @@ document.addEventListener('click',e=>{
   case'tplsave':{const t={};['agent','marketeur','gerant','apporteur'].forEach(r=>t[r]=$('#tp-'+r).value.split('\n').map(x=>x.trim()).filter(Boolean));S.agence.tpl=t;toast('Tâches enregistrées');log('Tâches du jour modifiées');break}
   case'tplreset':delete S.agence.tpl;toast("Tâches d'origine remises");break;
   case'modsave':{const l=$('#a-modes').value.split('\n').map(x=>x.trim()).filter(Boolean);if(l.length)S.agence.modes=l;else delete S.agence.modes;toast('Modes de paiement enregistrés');break}
-  case'notiftest':try{new Notification(S.agence.nom,{body:'Les notifications marchent.',icon:'icon-192.png'})}catch(_){toast('Les notifications marchent.')}return;
+  case'notiftest':sysNotif(S.agence.nom,"Les notifications marchent. Touchez ici pour ouvrir l'équipe.",{tag:'test',view:'equipe:msg'});toast('Notification envoyée');return;
   case'bannul':{const b=B();openDlg('Annuler ou rembourser',`<p class="small muted" style="margin-top:0">${esc(b.client)} · ${esc(b.trajet)} · payé ${money(b.paye)}</p><label class="ck"><input type="radio" name="qt" id="qt-a" checked> Annuler le billet</label><label class="ck"><input type="radio" name="qt" id="qt-r"> Rembourser seulement (le billet reste)</label><div class="f2"><div><label for="q-mt">Montant rendu au client ($)</label><input id="q-mt" type="number" min="0" step="0.01" value="0"></div><div><label for="q-md">Rendu en</label><select id="q-md">${MODES().map(m=>`<option>${m}</option>`).join('')}</select></div></div><label for="q-mo">Motif (obligatoire)</label><input id="q-mo" required placeholder="Ex. le client a changé de date">${isAdm()?'':'<p class="small warn-t">Votre demande sera envoyée au gérant pour validation.</p>'}`,isAdm()?'Valider':'Envoyer la demande',()=>{const mo=val('q-mo').trim();if(!mo){toast('Le motif est obligatoire');return false}
    const q={id:uid(),ref:'b:'+b.id,type:dform.querySelector('#qt-a').checked?'annulation':'remboursement',montant:Math.min(num(val('q-mt')),num(b.paye)),mode:val('q-md'),motif:mo,par:S.me,date:today(),heure:hm(),statut:isAdm()?'acceptee':'attente'};S.demandes=S.demandes||[];
    if(isAdm()){q.decidePar=S.me;applyDemande(q);S.demandes.push(q);log(`${q.type==='annulation'?'Billet annulé':'Remboursement'} — ${b.client}, ${b.trajet}${q.montant?' · '+money(q.montant)+' rendu':''} · motif : ${mo}`)}
