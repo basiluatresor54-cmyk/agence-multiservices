@@ -69,6 +69,7 @@ nav.nav button[aria-current=page] svg{stroke-width:2.4}
 }
 @media (max-width:899px){nav.nav .xs{display:none}}
 </style>
+<div id="inst" hidden role="dialog" aria-label="Installer l'application"></div>
 <nav id="nav" class="nav" aria-label="Sections" hidden></nav>
 <div id="net" hidden>Hors ligne — vos saisies seront envoyées au retour du réseau</div>
 <button type="button" class="fab" id="fab" hidden aria-label="Ajouter"><svg class="i" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
@@ -231,6 +232,13 @@ nav.nav button{position:relative}.nbadge{position:absolute;top:4px;right:calc(50
 .rcp{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
 .sigw{position:relative;border:1.5px dashed var(--bt);border-radius:14px;background:#fff;overflow:hidden}.sigw canvas{display:block;width:100%;height:150px;touch-action:none;cursor:crosshair}.sigw button{position:absolute;right:6px;top:6px}
 img.sigi{height:34px;width:auto;border-radius:6px;background:#fff;border:.5px solid var(--ln);margin:1px}
+#inst{position:fixed;z-index:60;left:12px;right:12px;bottom:calc(14px + env(safe-area-inset-bottom));max-width:480px;margin:0 auto;background:var(--card);border-radius:22px;padding:16px;box-shadow:0 18px 50px rgba(0,0,0,.28);border:.5px solid var(--ln);animation:instup .35s cubic-bezier(.2,.9,.3,1.2)}
+#inst[hidden]{display:none}
+html.glass #inst{background:var(--gl2);backdrop-filter:blur(26px) saturate(1.7);-webkit-backdrop-filter:blur(26px) saturate(1.7)}
+@keyframes instup{from{transform:translateY(40px);opacity:0}}
+#inst .ih{display:flex;gap:12px;align-items:center}#inst .ih img{width:52px;height:52px;border-radius:13px}
+#inst ol{margin:10px 0 0;padding-left:20px;font-size:14px;line-height:1.6}
+@media (prefers-reduced-motion:reduce){#inst{animation:none}}
 h3.rsg{font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mu);margin:18px 6px 6px;font-weight:600}
 .rsl{background:var(--card);border-radius:18px;overflow:hidden}
 html.glass .rsl{background:var(--gl);backdrop-filter:blur(22px) saturate(1.6);-webkit-backdrop-filter:blur(22px) saturate(1.6);border:.5px solid var(--glb);box-shadow:var(--gls)}
@@ -459,7 +467,24 @@ function subscribe(){
   .subscribe();
 }
 addEventListener('pointerdown',()=>{try{if(S&&me()&&'Notification'in window&&Notification.permission==='default'&&!sessionStorage.getItem('agence_ms_nask')){sessionStorage.setItem('agence_ms_nask','1');Notification.requestPermission().then(p=>{if(p==='granted')pushSub();if(S.view==='reglages')render()})}}catch(_){}},true);
-let swReg=null,pushOn=false;
+let swReg=null,pushOn=false,instEvt=null;
+const isStandalone=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+const isIOS=()=>/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();instEvt=e;instShow()});
+addEventListener('appinstalled',()=>{instEvt=null;instHide();toast("Application installée sur l'écran d'accueil")});
+function instHide(){const b=document.getElementById('inst');if(b)b.hidden=true}
+function instShow(force){if(isStandalone())return;const b=document.getElementById('inst');if(!b)return;
+ let later=0;try{later=+localStorage.getItem('agence_ms_inst_later')||0}catch(_){}if(!force&&Date.now()<later)return;
+ const ios=isIOS();if(!force&&!instEvt&&!ios)return;
+ b.innerHTML=`<div class="ih"><img src="icon-192.png" alt=""><div style="flex:1"><b>Installer l'application</b><div class="small muted">Elle s'ouvre comme une vraie application, en plein écran, avec les notifications.</div></div></div>
+ ${instEvt?`<div class="acts" style="margin-top:12px"><button class="pri" data-act="instgo">Installer</button><button class="ghost" data-act="instlater">Plus tard</button></div>`
+ :ios?`<ol><li>Touchez le bouton <b>Partager</b> en bas de Safari (le carré avec une flèche vers le haut).</li><li>Choisissez <b>« Sur l'écran d'accueil »</b>.</li><li>Touchez <b>Ajouter</b>, puis ouvrez l'application depuis la nouvelle icône.</li></ol><div class="acts" style="margin-top:10px"><button class="ghost" data-act="instlater">Plus tard</button></div>`
+ :`<ol><li>Ouvrez le menu du navigateur (les 3 points en haut à droite).</li><li>Choisissez <b>« Installer l'application »</b> ou <b>« Ajouter à l'écran d'accueil »</b>.</li></ol><div class="acts" style="margin-top:10px"><button class="ghost" data-act="instlater">Fermer</button></div>`}`;
+ b.hidden=false}
+document.addEventListener('click',e=>{const a=e.target.closest('#inst [data-act]');if(!a)return;
+ if(a.dataset.act==='instgo'&&instEvt){instEvt.prompt();instEvt.userChoice.then(r=>{if(r.outcome==='accepted')instHide();instEvt=null})}
+ if(a.dataset.act==='instlater'){try{localStorage.setItem('agence_ms_inst_later',String(Date.now()+2*864e5))}catch(_){}instHide()}});
+setTimeout(()=>instShow(),2500);
 const VAPID='BHuAFsHYUE5pIl-ikvayAchmNVWqxFl7e9_Fg8pV8Bv0Jnvv1S3QIL6qwgOn9p9PZ8MBOmzWxnLrAih-ZtlRtQs';
 const b64u=s=>{const p='='.repeat((4-s.length%4)%4),r=atob((s+p).replace(/-/g,'+').replace(/_/g,'/'));return Uint8Array.from(r,c=>c.charCodeAt(0))};
 async function pushSub(){try{if(!S||!AID||!sb||!('PushManager'in window)||!('serviceWorker'in navigator)||Notification.permission!=='granted')return;
@@ -1560,8 +1585,9 @@ function vReglages(){
  ${g('Ventes',[['services','Services et tarifs',pl(S.typesServices.filter(t=>!t.off).length,'service','services'),'services'],['partenaires','Partenaires et systèmes',`${pl(S.partenaires.filter(p=>!p.off).length,'partenaire','partenaires')} · ${pl(S.systemes.filter(p=>!p.off).length,'système','systèmes')}`,'partenaires'],['visa','Types de visa',pl(VTYPES().length,'type','types'),'services'],['argent','Argent','Paiements, dépenses, objectifs','argent']])}
  ${g('Équipe',[['equipe','Équipe',pl(S.membres.filter(m=>m.actif!==false).length,'personne active','personnes actives'),'clients'],['taches','Tâches du jour','Par rôle','taches']])}
  ${g('Application',[['notif','Notifications et sécurité',(ns==='granted'?'Notifications activées':'Notifications pas activées')+(hasPin()?' · code PIN':''),'bell'],['modules','Modules','Sous-location, factures automatiques','reglages'],['look','Apparence','Effets visuels','reglages'],['backup','Sauvegarde','Fichier Excel','factures']])}
+ ${isStandalone()?'':`<button class="rsrow" style="margin-top:14px;border-radius:18px;background:var(--card)" data-act="instopen"><span class="rsi"><img src="icon-192.png" alt="" style="width:32px;height:32px;border-radius:9px"></span><span class="rst"><b>Installer l'application</b><small>Sur l'écran d'accueil du téléphone ou de l'ordinateur</small></span><span class="rsc">›</span></button>`}
  ${g('Compte',[['abo','Abonnement',aboOf(S.abo).txt,'argent'],['compte','Mon compte',me()?.nom||'','clients']].filter(r=>r[0]!=='abo'||!S.isSuper))}
- </div><p class="small muted" style="text-align:center;margin-top:18px">Version 2.9 — 18 décembre 2026</p>`;
+ </div><p class="small muted" style="text-align:center;margin-top:18px">Version 3.0 — 18 décembre 2026</p>`;
 }
 function svcCfgHTML(){const L=S.typesServices.filter(t=>!t.off);return`<section class="card"><div class="row sp wrap"><h3>Nos services</h3><button class="pri" data-act="tsnew">+ Nouveau service</button></div><ul class="list">${L.map(t=>`<li class="row sp wrap"><div><b>${esc(t.nom)}</b><div class="small muted">${t.mm?'Mobile Money : dépôts et retraits':`Prix client ${t.prix!=null?money(t.prix):'—'} · coût ${t.cout!=null?money(t.cout):'—'}`}</div></div><div class="row"><button class="ghost" style="min-height:38px" data-act="tsedit" data-id="${esc(t.id)}">Modifier</button></div></li>`).join('')}</ul></section>`}
 function partCfgHTML(){const P=S.partenaires.filter(p=>!p.off),Y=S.systemes.filter(p=>!p.off);
@@ -1629,7 +1655,7 @@ function presence(type,o={}){S.presence.push({id:uid(),date:today(),pid:S.me,typ
 /* ---------- événements ---------- */
 document.addEventListener('click',e=>{
  const v=e.target.closest('[data-view]');if(v){if(dlg.open)dlg.close();S.view=v.dataset.view;if(S.view==='reglages')S.rs='';save();render();scrollTo(0,0);return}
- const a=e.target.closest('[data-act]');if(!a)return;const id=a.dataset.id,act=a.dataset.act;
+ const a=e.target.closest('[data-act]');if(!a||a.closest('#inst'))return;const id=a.dataset.id,act=a.dataset.act;
  const B=()=>S.billets.find(b=>b.id===id);
  switch(act){
   case'dlg-x':dlg.close();return;
@@ -1686,6 +1712,7 @@ document.addEventListener('click',e=>{
   case'tplsave':{const t={};['agent','marketeur','gerant','apporteur'].forEach(r=>t[r]=$('#tp-'+r).value.split('\n').map(x=>x.trim()).filter(Boolean));S.agence.tpl=t;toast('Tâches enregistrées');log('Tâches du jour modifiées');break}
   case'tplreset':delete S.agence.tpl;toast("Tâches d'origine remises");break;
   case'modsave':{const l=$('#a-modes').value.split('\n').map(x=>x.trim()).filter(Boolean);if(l.length)S.agence.modes=l;else delete S.agence.modes;toast('Modes de paiement enregistrés');break}
+  case'instopen':instShow(true);return;
   case'pushsub':pushSub().then(()=>{toast(pushOn?'Activé : vous serez averti même application fermée':"Impossible sur ce navigateur");render()});return;
   case'notiftest':sysNotif(S.agence.nom,"Les notifications marchent. Touchez ici pour ouvrir l'équipe.",{tag:'test',view:'equipe:msg'});toast('Notification envoyée');return;
   case'bannul':{const b=B();openDlg('Annuler ou rembourser',`<p class="small muted" style="margin-top:0">${esc(b.client)} · ${esc(b.trajet)} · payé ${money(b.paye)}</p><label class="ck"><input type="radio" name="qt" id="qt-a" checked> Annuler le billet</label><label class="ck"><input type="radio" name="qt" id="qt-r"> Rembourser seulement (le billet reste)</label><div class="f2"><div><label for="q-mt">Montant rendu au client ($)</label><input id="q-mt" type="number" min="0" step="0.01" value="0"></div><div><label for="q-md">Rendu en</label><select id="q-md">${MODES().map(m=>`<option>${m}</option>`).join('')}</select></div></div><label for="q-mo">Motif (obligatoire)</label><input id="q-mo" required placeholder="Ex. le client a changé de date">${isAdm()?'':'<p class="small warn-t">Votre demande sera envoyée au gérant pour validation.</p>'}`,isAdm()?'Valider':'Envoyer la demande',()=>{const mo=val('q-mo').trim();if(!mo){toast('Le motif est obligatoire');return false}
