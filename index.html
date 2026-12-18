@@ -544,7 +544,8 @@ const IC={
 };
 const ico=k=>`<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${IC[k]}</svg>`;
 const ini=n=>String(n||'?').split(/\s+/).map(w=>w[0]).join('').slice(0,2).toUpperCase();
-function navFor(){let v=navFor0();if(S.agence.modLoc!==false&&(has('gerant')||has('agent'))){const i=v.indexOf('services');v.splice(i>=0?i+1:v.length-1,0,'locataires')}if(S.isSuper)v.splice(1,0,'admin');return v}
+function navFor(){let v=navFor0();if(S.isSuper)v.splice(1,0,'admin');return v}
+const svcSeg=()=>S.agence.modLoc===false?'':`<div class="tools"><div class="seg" role="group" aria-label="Services">${[['jour','Ventes du jour'],['loc','Sous-location']].map(([k,t])=>`<button class="${(S.sv||'jour')===k?'pri':''}" data-act="sv" data-f="${k}" aria-pressed="${(S.sv||'jour')===k}">${t}</button>`).join('')}</div></div>`;
 function navFor0(){
  if(isOwn())return['jour','rapports','billets','factures','partenaires','services','taches','reglages'];
  if(has('gerant'))return['jour','billets','services','factures','taches','partenaires','rapports','reglages'];
@@ -563,7 +564,7 @@ function renderTop(){
  const fit=v.length<=5,shown=fit?v:v.slice(0,4),more=fit?[]:v.slice(4);
  const btn=(k,cls='')=>`<button type="button" class="${cls}" data-view="${k}" ${k===S.view?'aria-current="page"':''}>${ico(k)}<span>${VIEWS[k]}</span></button>`;
  $('#nav').innerHTML=shown.map(k=>btn(k)).join('')+more.map(k=>btn(k,'xs')).join('')+(more.length?`<button type="button" class="mo" data-act="more" ${more.includes(S.view)?'aria-current="page"':''}>${ico('plus')}<span>Plus</span></button>`:'');
- const fab=$('#fab'),fa=!isOwn()&&(S.view==='billets'&&(has('agent')||has('gerant'))?'bnew':S.view==='services'&&(has('agent')||has('gerant'))?'snew':S.view==='factures'&&(has('agent')||has('gerant'))?'fnew':S.view==='locataires'&&(has('agent')||has('gerant'))?'lnew':'');
+ const fab=$('#fab'),fa=!isOwn()&&(S.view==='billets'&&(has('agent')||has('gerant'))?'bnew':S.view==='services'&&(has('agent')||has('gerant'))?(S.sv==='loc'&&S.agence.modLoc!==false?'lnew':'snew'):S.view==='factures'&&(has('agent')||has('gerant'))?'fnew':S.view==='locataires'&&(has('agent')||has('gerant'))?'lnew':'');
  fab.hidden=!fa;fab.dataset.act=fa;fab.setAttribute('aria-label',fa==='bnew'?'Nouveau billet':fa==='fnew'?'Nouvelle facture':fa==='lnew'?'Nouveau locataire':'Nouveau service');
  $('#hd-logo').innerHTML=lgHTML();
 }
@@ -754,10 +755,11 @@ function openBillet(b0,preset={}){
 
 /* ---------- SERVICES ---------- */
 function vServices(){
+ if(S.sv==='loc'&&S.agence.modLoc!==false)return vLoc();
  const T=today(),l=S.services.filter(s=>s.date===T&&(sup()||s.agentId===S.me)).sort(byH).reverse();
  const mmUSD=l.filter(s=>s.typeId==='mm'&&s.devise==='$'),mmCDF=l.filter(s=>s.typeId==='mm'&&s.devise==='CDF'),oth=l.filter(s=>s.typeId!=='mm');
  const sum=(a,f)=>a.reduce((x,s)=>x+num(s[f]),0);
- return`<p class="sub">${esc(dLong(T))}</p><h2 class="lt">Services du jour</h2>
+ return`<p class="sub">${esc(dLong(T))}</p><h2 class="lt">Services</h2>${svcSeg()}
  <div class="kpis"><div><b>${oth.length}</b><span>services (visa, coworking…)</span></div><div><b>${money(sum(oth,'prix'))}</b><span>encaissé services</span></div><div><b>${money(oth.reduce((a,s)=>a+svcGain(s),0))}</b><span>gain services</span></div><div><b>${money(sum(mmUSD,'commission'))}</b><span>commission Mobile Money en $</span></div><div><b>${money(sum(mmCDF,'commission'),'CDF')}</b><span>commission Mobile Money en CDF</span></div></div>
  <div class="scroll"><table><thead><tr><th>Heure</th><th>Service</th><th>Client</th><th>Montant</th><th>Gain / commission</th><th>Agent</th></tr></thead><tbody>${l.map(s=>`<tr><td>${esc(s.heure)}</td><td>${esc(typeNom(s.typeId))}${s.operation?' · '+esc(s.operation):''}${s.note?`<div class="small muted">${esc(s.note)}</div>`:''}</td><td>${esc(s.client)}${s.tel?`<div><a href="${esc(wa(s.tel,`Bonjour ${s.client}, merci d'avoir choisi ${S.agence.nom}.`))}" target="_blank" rel="noopener">WhatsApp</a></div>`:''}</td><td>${s.typeId==='mm'?money(s.montant,s.devise):money(s.prix)}</td><td><b>${s.typeId==='mm'?money(s.commission,s.devise):money(svcGain(s))}</b></td><td>${esc(nameOf(s.agentId))}${s.typeId!=='mm'&&!isOwn()?`<div><button class="ghost" style="min-height:36px;margin-top:4px" data-act="facs" data-id="${s.id}">Facture</button></div>`:''}${s.mode==='Chèque'?`<div><span class="chip warn">Chèque ${esc(s.chqNum||'')}</span></div>`:''}</td></tr>`).join('')||`<tr><td colspan="6"><div class="empty cta" style="margin:6px 0"><span>Aucun service aujourd'hui.</span>${!isOwn()&&(has('agent')||has('gerant'))?`<button class="pri" data-act="snew">${ico('services')} Nouveau service</button>`:''}</div></td></tr>`}</tbody></table></div>
  <p class="small muted">Les types de services (visa, Mobile Money, coworking…) se créent dans Réglages. Les montants en $ et en CDF ne sont jamais additionnés.</p>`;
@@ -838,7 +840,7 @@ function vLoc(){
  const mo=today().slice(0,7),enc=(S.loyers||[]).filter(v=>String(v.date).slice(0,7)===mo),encUSD=enc.filter(v=>(v.devise||'$')==='$').reduce((a,v)=>a+num(v.montant),0);
  const ret=act.map(l=>({l,st:locState(l)})).filter(x=>x.st.k==='retard'),attendu=act.filter(l=>(l.devise||'$')==='$').reduce((a,l)=>a+num(l.loyer),0);
  const chip={retard:['bad','En retard'],jour:['warn',"À payer aujourd'hui"],bientot:['warn','Bientôt'],ajour:['ok','À jour'],fini:['','Parti']};
- return`<p class="sub">Sous-location et coworking</p><h2 class="lt">Locataires</h2>
+ return`<p class="sub">Sous-location et coworking</p><h2 class="lt">Services</h2>${svcSeg()}
  <div class="kpis"><div><b>${money(encUSD)}</b><span>loyers encaissés ce mois</span></div><div><b>${act.length}</b><span>locataires actifs</span></div><div><b>${money(attendu)}</b><span>loyers attendus par mois</span></div><div><b>${ret.length}</b><span>en retard${ret.length?` · ${money(ret.filter(x=>(x.l.devise||'$')==='$').reduce((a,x)=>a+x.st.reste,0))}`:''}</span></div></div>
  <div class="tools"><div class="seg" role="group" aria-label="Filtrer">${[['actifs','Actifs'],['anciens','Anciens']].map(([k,t])=>`<button class="${(S.lf||'actifs')===k?'pri':''}" data-act="lf" data-f="${k}" aria-pressed="${(S.lf||'actifs')===k}">${t}</button>`).join('')}</div></div>
  <div class="grid">${L.map(({l,st})=>{const vs=versOf(l).sort((a,b)=>String(b.date).localeCompare(String(a.date)));return`<article class="bil"><div class="row sp wrap"><b>${esc(l.nom)}</b><span class="chip ${chip[st.k][0]}">${chip[st.k][1]}</span></div>
@@ -1021,10 +1023,10 @@ function vReglages(){
  <label for="n-sys">Nouveau système propre</label><div class="row"><input id="n-sys" placeholder="Ex. Amadeus"><button data-act="sadd">Ajouter</button></div>
  <label for="n-svc">Nouveau type de service</label><div class="row"><input id="n-svc" placeholder="Ex. Impression, Visa Canada"><button data-act="tsadd">Ajouter</button></div>
  <p class="small muted">Services actuels : ${esc(S.typesServices.map(t=>t.nom).join(', '))}</p></section>
- <section class="card"><h3>Modules de l'agence</h3><label class="ck" style="border:0"><input type="checkbox" data-act="modloc" ${S.agence.modLoc!==false?'checked':''}> Locataires (sous-location, coworking)</label><p class="small muted">Décochez si votre agence ne loue pas d'espaces.</p></section>
+ <section class="card"><h3>Modules de l'agence</h3><label class="ck" style="border:0"><input type="checkbox" data-act="modloc" ${S.agence.modLoc!==false?'checked':''}> Sous-location (locataires, coworking)</label><p class="small muted">Visible dans Services → Sous-location. Décochez si votre agence ne loue pas d'espaces.</p></section>
  <section class="card"><h3>Effets visuels (verre)</h3><p class="small muted" style="margin-top:0">En automatique, les effets sont coupés sur les téléphones faibles pour garder l'application rapide.</p><div class="seg" role="group" aria-label="Effets visuels">${[['auto','Automatique'],['on','Activés'],['off','Désactivés']].map(([k,n])=>`<button class="${(S.fx||'auto')===k?'pri':''}" data-act="fx" data-f="${k}" aria-pressed="${(S.fx||'auto')===k}">${n}</button>`).join('')}</div></section>
  ${S.isSuper?'':(()=>{const a=aboOf(S.abo);return`<section class="card"><div class="row sp wrap"><h3>Abonnement</h3><span class="chip ${a.k==='actif'?'ok':a.k==='essai'?'warn':'bad'}">${a.txt}</span></div><p class="small" style="margin-top:0">${a.k==='essai'?`Essai gratuit jusqu'au ${esc(dFull(a.fin))}.`:a.k==='actif'?`Payé jusqu'au ${esc(dFull(a.fin))}.`:'Expiré.'} ${PRIX()} $ par mois pour toute l'agence.</p><button class="pri" data-act="payer">${a.k==='actif'?'Renouveler':"Activer l'abonnement"}</button></section>`})()}
- <section class="card pink"><h3>Compte</h3><p class="small">Connecté : <b>${esc(me()?.nom||'')}</b> (${esc(me()?.tel||'')}). Les données sont enregistrées en ligne et partagées avec toute l'équipe en direct.</p><p class="small muted">Version 1.4 — 18 décembre 2026</p><button data-act="logout">Se déconnecter</button></section></div>`;
+ <section class="card pink"><h3>Compte</h3><p class="small">Connecté : <b>${esc(me()?.nom||'')}</b> (${esc(me()?.tel||'')}). Les données sont enregistrées en ligne et partagées avec toute l'équipe en direct.</p><p class="small muted">Version 1.5 — 18 décembre 2026</p><button data-act="logout">Se déconnecter</button></section></div>`;
 }
 function openMembre(){
  let cc='243';try{cc=localStorage.getItem('agence_ms_cc')||'243'}catch(e){}
@@ -1081,6 +1083,7 @@ document.addEventListener('click',e=>{
   case'ledit':openLoc((S.locataires||[]).find(x=>x.id===id));return;
   case'lpay':openLoyer((S.locataires||[]).find(x=>x.id===id));return;
   case'lf':S.lf=a.dataset.f;break;
+  case'sv':S.sv=a.dataset.f;break;
   case'lrecu':{const v=(S.loyers||[]).find(x=>x.id===id),l=(S.locataires||[]).find(x=>x.id===v.lid),ex=S.factures.find(f=>f.ref==='y:'+v.id);if(ex){showFacture(ex);return}
    if((v.devise||'$')!=='$'){showText(`Reçu — ${S.agence.nom}\n${l.nom} a versé ${lm(v.montant,l)} (${v.mode}) le ${dShort(v.date)} ${String(v.date).slice(0,4)} pour le loyer${l.espace?' ('+l.espace+')':''}.\nMerci.`);return}
    newFacture({client:l.nom,tel:l.tel,lignes:[{lib:`Loyer${l.espace?' — '+l.espace:''}${v.note?' — '+v.note:''}`,qte:1,pu:num(v.montant)}],paye:num(v.montant),mode:v.mode,ref:'y:'+v.id}).then(f=>{render();showFacture(f)}).catch(()=>{});return}
