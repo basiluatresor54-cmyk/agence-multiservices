@@ -337,13 +337,14 @@ function ensureTasks(S,d){let n=0;
 /* ---------- EN LIGNE (Supabase) ---------- */
 const SB_URL='https://nfhvmddbrmxursoreubi.supabase.co',SB_KEY='sb_publishable_m7sar76-1ZQuwlUXD_TBYA_qSkZvi6n',DOMAIN='tel.basilua-agence.app';
 const sb=window.supabase?.createClient?window.supabase.createClient(SB_URL,SB_KEY,{auth:{persistSession:true,autoRefreshToken:true,storageKey:'agence_ms_auth'}}):null;
-const KINDS={billet:'billets',service:'services',reglement:'reglements',tache:'taches',presence:'presence',cloture:'clotures',fil:'fil',facture:'factures',locataire:'locataires',loyer:'loyers'};
+const KINDS={depense:'depenses',caisse:'caisses',visa:'visas',paie:'paies',prospect:'prospects',visite:'visites',demande:'demandes',billet:'billets',service:'services',reglement:'reglements',tache:'taches',presence:'presence',cloture:'clotures',fil:'fil',facture:'factures',locataire:'locataires',loyer:'loyers'};
 const PREF='agence_ms_prefs',CACHE='agence_ms_cache';
 let S=null,AID=null,snap={},pendingRender=false,syncT=null,syncing=false,chan=null;
 const prefs=()=>{try{return JSON.parse(localStorage.getItem(PREF)||'{}')}catch(e){return{}}};
 const settingsObj=()=>({agence:S.agence,partenaires:S.partenaires,systemes:S.systemes,typesServices:S.typesServices});
 const isAdm=()=>has('gerant')||has('proprietaire');
 const D=()=>S.day||today();
+const myBureau=()=>me()?.bureau||'';
 function dayBar(){const d=D(),t=today();return`<div class="daybar"><button type="button" class="dnav" data-act="dprev" aria-label="Jour précédent"><svg class="i" viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg></button><label class="dpick"><svg class="i" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg><span>${d===t?"Aujourd'hui · ":''}${esc(dLong(d))}</span><input type="date" id="dpick" value="${d}" max="${t}" aria-label="Choisir une date"></label><button type="button" class="dnav" data-act="dnext" ${d>=t?'disabled':''} aria-label="Jour suivant"><svg class="i" viewBox="0 0 24 24"><path d="M9 18l6-6-6-6"/></svg></button>${d!==t?`<button type="button" class="pri" data-act="dtoday">Aujourd'hui</button>`:''}</div>`}
 const loadedDays=new Set();
 async function loadDay(d){if(loadedDays.has(d)||!sb||!AID)return;loadedDays.add(d);
@@ -390,10 +391,10 @@ async function sync(){
  finally{syncing=false;cacheLocal()}
 }
 addEventListener('online',()=>sync());
-const mapM=m=>({id:m.id,nom:m.nom,tel:m.tel,roles:m.roles||[],remun:m.remun,pct:m.pct==null?undefined:Number(m.pct),externe:m.externe,actif:m.actif,userId:m.user_id});
+const mapM=m=>({id:m.id,nom:m.nom,tel:m.tel,bureau:m.bureau||'',salaire:m.salaire==null?undefined:Number(m.salaire),roles:m.roles||[],remun:m.remun,pct:m.pct==null?undefined:Number(m.pct),externe:m.externe,actif:m.actif,userId:m.user_id});
 async function loadRecords(){
  const since=new Date(Date.now()-60*864e5).toISOString(),all=[];
- const qs=[q=>q.in('kind',['billet','service','reglement','facture','locataire','loyer']),q=>q.in('kind',['tache','presence','cloture','fil']).gte('created_at',since)];
+ const qs=[q=>q.in('kind',['billet','service','reglement','facture','locataire','loyer','depense','caisse','visa','paie','prospect','visite','demande']),q=>q.in('kind',['tache','presence','cloture','fil']).gte('created_at',since)];
  for(const f of qs)for(let from=0;;from+=1000){const{data,error}=await f(sb.from('records').select('id,kind,data').eq('agence_id',AID)).order('created_at').range(from,from+999);if(error)throw error;all.push(...data);if(data.length<1000)break}
  return all;
 }
@@ -553,7 +554,7 @@ dform.addEventListener('input',e=>{if(e.target.id==='f-com')e.target.dataset.man
 const val=id=>dform.querySelector('#'+id)?.value??'';
 
 /* ---------- navigation ---------- */
-const VIEWS={clients:'Clients',admin:'Agences',jour:"Aujourd'hui",billets:'Billets',services:'Services',locataires:'Locataires',factures:'Factures',partenaires:'Partenaires',taches:'Tâches',rapports:'Rapports',reglages:'Réglages'};
+const VIEWS={argent:'Argent',clients:'Clients',admin:'Agences',jour:"Aujourd'hui",billets:'Billets',services:'Services',locataires:'Locataires',factures:'Factures',partenaires:'Partenaires',taches:'Tâches',rapports:'Rapports',reglages:'Réglages'};
 const IC={
  jour:'<path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
  billets:'<path d="M22 2 11 13"/><path d="M22 2l-7 20-4-9-9-4z"/>',
@@ -566,6 +567,7 @@ const IC={
  admin:'<path d="M12 3l8 4v5c0 5-3.5 8-8 9-4.5-1-8-4-8-9V7z"/><path d="M9 12l2 2 4-4"/>',
  locataires:'<path d="M3 21h18"/><path d="M5 21V7l7-4 7 4v14"/><path d="M9 21v-5h6v5M9 10h.01M15 10h.01"/>',
  clients:'<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
+ argent:'<rect x="2" y="6" width="20" height="14" rx="3"/><path d="M2 10h20M16 15h2"/>',
  plus:'<circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/>',
  in:'<path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><path d="M10 17l5-5-5-5"/><path d="M15 12H3"/>',
  out:'<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5"/><path d="M21 12H9"/>',
@@ -577,9 +579,8 @@ const ini=n=>String(n||'?').split(/\s+/).map(w=>w[0]).join('').slice(0,2).toUppe
 function navFor(){let v=navFor0();if(S.isSuper)v.splice(1,0,'admin');return v}
 const svcSeg=()=>S.agence.modLoc===false?'':`<div class="tools"><div class="seg" role="group" aria-label="Services">${[['jour','Ventes'],['loc','Sous-location']].map(([k,t])=>`<button class="${(S.sv||'jour')===k?'pri':''}" data-act="sv" data-f="${k}" aria-pressed="${(S.sv||'jour')===k}">${t}</button>`).join('')}</div></div>`;
 function navFor0(){
- if(isOwn())return['jour','rapports','billets','factures','partenaires','services','taches','reglages'];
- if(has('gerant'))return['jour','billets','services','factures','clients','taches','partenaires','rapports','reglages'];
- const v=['jour'];if(has('agent'))v.push('billets','services');v.push('taches');if(has('agent'))v.push('clients','factures');v.push('rapports');return v;
+ if(has('gerant'))return['jour','billets','services','argent','factures','clients','taches','partenaires','rapports','reglages'];
+ const v=['jour'];if(has('agent'))v.push('billets','services','argent');v.push('taches');if(has('agent'))v.push('clients','factures');v.push('rapports');return v;
 }
 function applyFx(){
  const weak=(navigator.hardwareConcurrency||8)<=2||(navigator.deviceMemory||8)<=2;
@@ -594,13 +595,13 @@ function renderTop(){
  const fit=v.length<=5,shown=fit?v:v.slice(0,4),more=fit?[]:v.slice(4);
  const btn=(k,cls='')=>`<button type="button" class="${cls}" data-view="${k}" ${k===S.view?'aria-current="page"':''}>${ico(k)}<span>${VIEWS[k]}</span></button>`;
  $('#nav').innerHTML=shown.map(k=>btn(k)).join('')+more.map(k=>btn(k,'xs')).join('')+(more.length?`<button type="button" class="mo" data-act="more" ${more.includes(S.view)?'aria-current="page"':''}>${ico('plus')}<span>Plus</span></button>`:'');
- const fab=$('#fab'),fa=!isOwn()&&(S.view==='billets'&&(has('agent')||has('gerant'))?'bnew':S.view==='services'&&(has('agent')||has('gerant'))?(S.sv==='loc'&&S.agence.modLoc!==false?'lnew':'snew'):S.view==='factures'&&(has('agent')||has('gerant'))?'fnew':S.view==='locataires'&&(has('agent')||has('gerant'))?'lnew':'');
- fab.hidden=!fa;fab.dataset.act=fa;fab.setAttribute('aria-label',fa==='bnew'?'Nouveau billet':fa==='fnew'?'Nouvelle facture':fa==='lnew'?'Nouveau locataire':'Nouveau service');
+ const fab=$('#fab'),fa=!isOwn()&&(S.view==='billets'&&(has('agent')||has('gerant'))?'bnew':S.view==='services'&&(has('agent')||has('gerant'))?(S.sv==='loc'&&S.agence.modLoc!==false?'lnew':'snew'):S.view==='argent'&&(S.ag||'caisse')==='dep'?'dnew':S.view==='factures'&&(has('agent')||has('gerant'))?'fnew':S.view==='locataires'&&(has('agent')||has('gerant'))?'lnew':'');
+ fab.hidden=!fa;fab.dataset.act=fa;fab.setAttribute('aria-label',fa==='bnew'?'Nouveau billet':fa==='fnew'?'Nouvelle facture':fa==='dnew'?'Nouvelle dépense':fa==='lnew'?'Nouveau locataire':'Nouveau service');
  $('#hd-logo').innerHTML=lgHTML();
 }
 function render(){if(!S)return;pendingRender=false;$('.who').hidden=false;applyFx();
  const ab=aboOf(S.abo);if(!S.isSuper&&(ab.k==='expire'||ab.k==='bloque')){$('#nav').hidden=true;$('#fab').hidden=true;$('#ag-name').textContent=S.agence.nom;$('#who-n').textContent=me()?.nom||'';$('#who-av').textContent=ini(me()?.nom);$('#main').innerHTML=lockHTML(ab);lastV='';return}
- $('#nav').hidden=false;if(ensureTasks(S,today()))save();renderTop();const m=$('#main');m.innerHTML=({clients:vClients,admin:vAdmin,locataires:vLoc,jour:vJour,billets:vBillets,services:vServices,factures:vFactures,partenaires:vPart,taches:vTaches,rapports:vRapports,reglages:vReglages})[S.view]();
+ $('#nav').hidden=false;if(ensureTasks(S,today()))save();renderTop();const m=$('#main');m.innerHTML=({argent:vArgent,clients:vClients,admin:vAdmin,locataires:vLoc,jour:vJour,billets:vBillets,services:vServices,factures:vFactures,partenaires:vPart,taches:vTaches,rapports:vRapports,reglages:vReglages})[S.view]();
  if(!['admin','reglages'].includes(S.view))m.innerHTML=m.innerHTML.replace(/(<h2 class="lt">[\s\S]*?<\/h2>)/,'$1'+dayBar());if(S.view!==lastV){m.style.animation='none';void m.offsetWidth;m.style.animation='';lastV=S.view;
  m.classList.remove('anim');void m.offsetWidth;m.classList.add('anim');
  let i=0;m.querySelectorAll('.cover,.card,.kpis>div,.bil,.empty').forEach(e=>{if(i<14)e.style.setProperty('--i',i++)});
@@ -863,6 +864,86 @@ function openFacture(){
   dform.querySelectorAll('.chq').forEach(x=>x.hidden=val('v-mode')!=='Chèque');const t=lines().reduce((a,l)=>a+l.qte*l.pu,0);dform.querySelector('#v-sum').textContent=`Total ${money(t)} (${cdf(t)}) au taux du jour`});
 }
 
+/* ---------- ARGENT ---------- */
+const CATDEP=()=>S.agence.catDep||['Loyer du bureau','Électricité','Internet','Transport','Salaires','Fournitures','Publicité','Crédit téléphone','Taxes et frais','Autres'];
+const isCash=m=>!m||m==='Cash';
+function caisseCalc(d){
+ const o={$:{in:[],out:[]},CDF:{in:[],out:[]}},P=(dv,dir,lib,mt)=>{mt=num(mt);if(mt)o[dv==='CDF'?'CDF':'$'][dir].push({lib,mt})};
+ S.billets.filter(b=>(b.dateEmis||b.date)===d&&b.statut!=='annule'&&isCash(b.mode)).forEach(b=>P('$','in',`Billet ${b.client} ${b.trajet}`,b.paye));
+ S.services.filter(x=>x.date===d).forEach(x=>{if(x.typeId==='mm'){if(x.operation==='Dépôt')P(x.devise,'in',`Mobile Money dépôt ${x.client||''}`,x.montant);else P(x.devise,'out',`Mobile Money retrait ${x.client||''}`,x.montant)}else if(isCash(x.mode))P('$','in',`${typeNom(x.typeId)} ${x.client}`,x.prix)});
+ (S.loyers||[]).filter(v=>v.date===d&&isCash(v.mode)).forEach(v=>P(v.devise,'in',`Loyer ${((S.locataires||[]).find(l=>l.id===v.lid)||{}).nom||''}`,v.montant));
+ (S.factures||[]).filter(f=>f.date===d&&!f.ref&&isCash(f.mode)).forEach(f=>P('$','in',`Facture ${f.num}`,f.paye));
+ (S.depenses||[]).filter(x=>x.date===d&&isCash(x.mode)).forEach(x=>P(x.devise,'out',`Dépense : ${x.cat}${x.lib?' — '+x.lib:''}`,x.montant));
+ S.reglements.filter(r=>r.date===d&&isCash(r.mode)).forEach(r=>P('$','out',`Règlement ${(S.partenaires.find(p=>p.id===r.pid)||{}).nom||''}`,r.montant));
+ return o;}
+const sumL=a=>a.reduce((x,y)=>x+y.mt,0);
+function monthRev(mo){
+ const inM=d=>String(d||'').slice(0,7)===mo,em=S.billets.filter(b=>b.statut==='emis'&&inM(b.dateEmis||b.date)),sv=S.services.filter(x=>inM(x.date));
+ const r={billets:em.reduce((a,b)=>a+gain(b),0),services:sv.filter(x=>x.typeId!=='mm').reduce((a,x)=>a+svcGain(x),0),
+  mm:sv.filter(x=>x.typeId==='mm'&&(x.devise||'$')==='$').reduce((a,x)=>a+num(x.commission),0),mmCDF:sv.filter(x=>x.typeId==='mm'&&x.devise==='CDF').reduce((a,x)=>a+num(x.commission),0),
+  loyers:(S.loyers||[]).filter(v=>inM(v.date)&&(v.devise||'$')==='$').reduce((a,v)=>a+num(v.montant),0),loyersCDF:(S.loyers||[]).filter(v=>inM(v.date)&&v.devise==='CDF').reduce((a,v)=>a+num(v.montant),0),
+  dep:(S.depenses||[]).filter(x=>inM(x.date)&&(x.devise||'$')==='$').reduce((a,x)=>a+num(x.montant),0),depCDF:(S.depenses||[]).filter(x=>inM(x.date)&&x.devise==='CDF').reduce((a,x)=>a+num(x.montant),0)};
+ r.rev=r.billets+r.services+r.mm+r.loyers;r.net=r.rev-r.dep;r.netCDF=r.mmCDF+r.loyersCDF-r.depCDF;r.netTot=r.net+(num(S.agence.taux)?r.netCDF/num(S.agence.taux):0);return r;}
+function creances(){const L=[];
+ S.billets.filter(b=>b.statut==='emis'&&solde(b)>0).forEach(b=>L.push({nom:b.client,tel:b.tel,mt:solde(b),dv:'$',quoi:`Billet ${b.trajet}`,date:b.dateEmis||b.date}));
+ S.factures.filter(f=>!f.ref&&facTot(f)-num(f.paye)>0).forEach(f=>L.push({nom:f.client,tel:f.tel,mt:facTot(f)-num(f.paye),dv:'$',quoi:'Facture '+f.num,date:f.date}));
+ (S.locataires||[]).map(l=>({l,st:locState(l)})).filter(x=>x.st.k==='retard').forEach(({l,st})=>L.push({nom:l.nom,tel:l.tel,mt:st.reste,dv:l.devise||'$',quoi:`Loyer (${st.retard} j de retard)`,date:ymd(st.next)}));
+ return L.sort((a,b)=>String(a.date).localeCompare(String(b.date)));}
+function vArgent(){
+ const sub=S.ag||'caisse',adm=isAdm(),tabs=[['caisse','Caisse du jour'],['dep','Dépenses']].concat(adm?[['benef','Bénéfice'],['cre','Créances']]:[]);
+ const seg=`<div class="tools"><div class="seg" role="group" aria-label="Argent">${tabs.map(([k,t])=>`<button class="${sub===k?'pri':''}" data-act="ag" data-f="${k}" aria-pressed="${sub===k}">${t}</button>`).join('')}</div></div>`;
+ let h=`<h2 class="lt">Argent</h2>`+seg;const d=D();
+ if(sub==='caisse'){
+  const id='c-'+d+'-'+(myBureau()||'x'),c=(S.caisses||[]).find(x=>x.id===id)||(S.caisses||[]).find(x=>x.date===d&&!x.bureau),o=caisseCalc(d);
+  const blk=dv=>{const fo=num(c?.['o'+(dv==='$'?'U':'C')]),ti=sumL(o[dv].in),to=sumL(o[dv].out),att=fo+ti-to,cpt=c?.['f'+(dv==='$'?'U':'C')],ec=cpt==null||cpt===''?null:num(cpt)-att;
+   return`<section class="card"><div class="row sp wrap"><h3>Caisse en ${dv==='$'?'dollars':'francs congolais'}</h3>${ec==null?'':`<span class="chip ${Math.abs(ec)<0.01?'ok':'bad'}">${Math.abs(ec)<0.01?'Caisse juste':'Écart '+(ec>0?'+':'')+money(ec,dv)}</span>`}</div>
+   <div class="nums"><span>Fond de caisse <b>${money(fo,dv)}</b></span><span>Entrées <b>${money(ti,dv)}</b></span><span>Sorties <b>${money(to,dv)}</b></span></div>
+   <div class="nums" style="font-size:17px"><span>Doit être en caisse <b>${money(att,dv)}</b></span>${cpt!=null&&cpt!==''?`<span>Compté <b>${money(cpt,dv)}</b></span>`:''}</div>
+   ${o[dv].in.length+o[dv].out.length?`<details style="margin-top:6px"><summary class="small" style="cursor:pointer;font-weight:650">Détail (${o[dv].in.length+o[dv].out.length})</summary><ul class="list small">${o[dv].in.map(x=>`<li class="row sp wrap"><span>${esc(x.lib)}</span><b style="color:var(--ok)">+${money(x.mt,dv)}</b></li>`).join('')}${o[dv].out.map(x=>`<li class="row sp wrap"><span>${esc(x.lib)}</span><b style="color:var(--bad)">−${money(x.mt,dv)}</b></li>`).join('')}</ul></details>`:''}</section>`};
+  h+=`<p class="muted" style="margin-top:-6px">Seuls les paiements en espèces (cash) passent par la caisse. Mobile Money : un dépôt fait entrer du cash, un retrait le fait sortir.</p>
+  <section class="card pink"><div class="row sp wrap"><div><b>${c?.hO?`Caisse ouverte à ${esc(c.hO)} par ${esc(nameOf(c.oPar))}`:'Caisse pas encore ouverte'}</b>${c?.hF?`<div class="small">Fermée à ${esc(c.hF)} par ${esc(nameOf(c.fPar))}${c.note?' — '+esc(c.note):''}</div>`:''}</div>
+  <div class="row wrap">${!c?.hO?'<button class="pri" data-act="cOpen">Ouvrir la caisse</button>':!c?.hF?'<button class="pri" data-act="cClose">Fermer la caisse</button>':(adm?'<button class="ghost" data-act="cClose">Corriger la fermeture</button>':'')}</div></div></section>
+  <div class="grid">${blk('$')}${blk('CDF')}</div>`;
+ }
+ if(sub==='dep'){
+  const mo=d.slice(0,7),L=(S.depenses||[]).filter(x=>String(x.date).slice(0,7)===mo&&(adm||x.par===S.me)).sort((a,b)=>String(b.date+b.heure).localeCompare(String(a.date+a.heure)));
+  const byCat={};L.filter(x=>(x.devise||'$')==='$').forEach(x=>byCat[x.cat]=(byCat[x.cat]||0)+num(x.montant));const tot=Object.values(byCat).reduce((a,b)=>a+b,0),mx=Math.max(1,...Object.values(byCat));
+  h+=`<div class="kpis"><div><b>${money(tot)}</b><span>dépenses de ${esc(parseD(d).toLocaleDateString('fr-FR',{month:'long',year:'numeric'}))}</span></div>${L.some(x=>x.devise==='CDF')?`<div><b>${money(L.filter(x=>x.devise==='CDF').reduce((a,x)=>a+num(x.montant),0),'CDF')}</b><span>en francs congolais</span></div>`:''}</div>
+  ${tot?`<section class="card"><h3>Par catégorie</h3>${Object.entries(byCat).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`<div style="margin:8px 0"><div class="row sp small"><span>${esc(k)}</span><b>${money(v)}</b></div><div style="height:8px;border-radius:4px;background:var(--ln)"><div style="height:8px;border-radius:4px;background:var(--brand);width:${(v/mx*100).toFixed(1)}%"></div></div></div>`).join('')}</section>`:''}
+  <section class="card" style="margin-top:14px"><h3>Dépenses du mois</h3><ul class="list">${L.map(x=>`<li class="row sp wrap"><div><b>${esc(x.cat)}</b>${x.lib?' · '+esc(x.lib):''}<div class="small muted">${esc(dShort(x.date))} · ${esc(x.mode||'')} · ${esc(nameOf(x.par))}</div></div><b>${money(x.montant,x.devise||'$')}</b></li>`).join('')||`<li><div class="empty cta"><span>Aucune dépense ce mois.</span><button class="pri" data-act="dnew">Nouvelle dépense</button></div></li>`}</ul></section>`;
+ }
+ if(sub==='benef'&&adm){
+  const mo=d.slice(0,7),r=monthRev(mo),mname=parseD(d).toLocaleDateString('fr-FR',{month:'long',year:'numeric'});
+  const parts=[['Billetterie',r.billets],['Services',r.services],['Mobile Money',r.mm],['Sous-location',r.loyers]],mx=Math.max(1,...parts.map(p=>p[1]),r.dep);
+  const months=[...Array(6)].map((_,i)=>{const x=parseD(d);x.setDate(1);x.setMonth(x.getMonth()-5+i);return ymd(x).slice(0,7)}),nets=months.map(m=>({m,r:monthRev(m)})),mx2=Math.max(1,...nets.map(n=>Math.abs(n.r.net)));
+  h+=`<div class="kpis"><div><b>${money(r.net)}</b><span>bénéfice net de ${esc(mname)}</span></div><div><b>${money(r.rev)}</b><span>revenus de l'agence</span></div><div><b>${money(r.dep)}</b><span>dépenses</span></div>${r.netCDF?`<div><b>${money(r.netCDF,'CDF')}</b><span>solde en CDF (Mobile Money, loyers, dépenses)</span></div>`:''}</div>
+  <div class="grid"><section class="card"><h3>D'où vient l'argent</h3>${parts.map(([k,v])=>`<div style="margin:10px 0"><div class="row sp"><span>${k}</span><b>${money(v)}</b></div><div style="height:10px;border-radius:5px;background:var(--ln)"><div style="height:10px;border-radius:5px;background:var(--brand);width:${(Math.max(0,v)/mx*100).toFixed(1)}%"></div></div></div>`).join('')}<div style="margin:10px 0"><div class="row sp"><span>Dépenses</span><b style="color:var(--bad)">−${money(r.dep)}</b></div><div style="height:10px;border-radius:5px;background:var(--ln)"><div style="height:10px;border-radius:5px;background:var(--bad);width:${(r.dep/mx*100).toFixed(1)}%"></div></div></div>
+  <p class="small muted">Billetterie = fees + commissions − apporteurs. Services = prix − coût. Sous-location = loyers encaissés en $.</p></section>
+  <section class="card"><h3>Bénéfice net des 6 derniers mois</h3><div style="display:flex;align-items:flex-end;gap:8px;height:170px;padding-top:10px">${nets.map(n=>`<div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;gap:4px"><span class="small" style="font-weight:700">${Math.round(n.r.net)}</span><div style="width:100%;max-width:46px;border-radius:8px 8px 4px 4px;background:${n.r.net<0?'var(--bad)':'var(--brand)'};height:${(Math.abs(n.r.net)/mx2*120+2).toFixed(0)}px"></div><span class="small muted">${esc(parseD(n.m+'-01').toLocaleDateString('fr-FR',{month:'short'}))}</span></div>`).join('')}</div><p class="small muted">En dollars.</p></section></div>`;
+ }
+ if(sub==='cre'&&adm){
+  const L=creances(),tU=L.filter(x=>x.dv==='$').reduce((a,x)=>a+x.mt,0);
+  h+=`<div class="kpis"><div><b>${money(tU)}</b><span>argent que les clients doivent à l'agence</span></div><div><b>${L.length}</b><span>dettes en cours</span></div></div>
+  <section class="card"><ul class="list">${L.map(x=>`<li class="row sp wrap"><div><b>${esc(x.nom)}</b><div class="small muted">${esc(x.quoi)} · depuis le ${esc(dShort(x.date))}</div></div><div class="row wrap"><b class="bad-t">${money(x.mt,x.dv)}</b>${x.tel?`<a class="btn" style="min-height:38px" href="${esc(wa(x.tel,`Bonjour ${x.nom}, ${S.agence.nom} vous rappelle qu'il reste ${money(x.mt,x.dv)} à payer (${x.quoi}). Merci de régulariser dès que possible.`))}" target="_blank" rel="noopener">${ico('wa')}Relancer</a>`:''}</div></li>`).join('')||'<li class="muted">Aucun client ne doit d\'argent.</li>'}</ul></section>`;
+ }
+ return h;
+}
+function openDepense(){
+ const body=`<div class="f2"><div><label for="e-cat">Catégorie</label><select id="e-cat">${CATDEP().map(c=>`<option>${esc(c)}</option>`).join('')}</select></div><div><label for="e-lib">Détail</label><input id="e-lib" placeholder="Ex. taxi pour l'ambassade"></div>
+ <div><label for="e-mt">Montant</label><input id="e-mt" type="number" min="0" step="0.01" inputmode="decimal" required></div><div><label for="e-dv">Devise</label><select id="e-dv"><option value="$">Dollar ($)</option><option value="CDF">Franc congolais (CDF)</option></select></div>
+ <div><label for="e-mode">Payé en</label><select id="e-mode">${MODES.map(m=>`<option>${m}</option>`).join('')}</select></div><div><label for="e-date">Date</label><input id="e-date" type="date" value="${D()}"></div></div>`;
+ openDlg('Nouvelle dépense',body,'Enregistrer',()=>{const mt=num(val('e-mt'));if(!mt){toast('Montant obligatoire');return false}
+  S.depenses=S.depenses||[];const x={id:uid(),date:val('e-date')||today(),heure:hm(),cat:val('e-cat'),lib:val('e-lib').trim(),montant:mt,devise:val('e-dv'),mode:val('e-mode'),par:S.me,bureau:myBureau()};S.depenses.push(x);log(`Dépense : ${x.cat}${x.lib?' — '+x.lib:''}, ${money(mt,x.devise)}`)});
+}
+function openCaisse(close){const d=D(),id='c-'+d+'-'+(myBureau()||'x');S.caisses=S.caisses||[];let c=S.caisses.find(x=>x.id===id);
+ const o=caisseCalc(d);const att=dv=>num(c?.['o'+(dv==='$'?'U':'C')])+sumL(o[dv].in)-sumL(o[dv].out);
+ const body=close?`<p class="small muted" style="margin-top:0">Comptez l'argent dans la caisse et tapez les montants. L'application calcule l'écart.</p><div class="f2"><div><label for="k-u">Compté en $ (attendu ${money(att('$'))})</label><input id="k-u" type="number" min="0" step="0.01" inputmode="decimal" value="${esc(c?.fU??'')}"></div><div><label for="k-c">Compté en CDF (attendu ${money(att('CDF'),'CDF')})</label><input id="k-c" type="number" min="0" step="1" inputmode="numeric" value="${esc(c?.fC??'')}"></div></div><label for="k-n">Remarque</label><input id="k-n" value="${esc(c?.note||'')}" placeholder="Ex. 5 $ donnés pour le transport">`
+  :`<p class="small muted" style="margin-top:0">Le fond de caisse : l'argent déjà dans la caisse ce matin.</p><div class="f2"><div><label for="k-u">Fond en $</label><input id="k-u" type="number" min="0" step="0.01" inputmode="decimal"></div><div><label for="k-c">Fond en CDF</label><input id="k-c" type="number" min="0" step="1" inputmode="numeric"></div></div>`;
+ openDlg(close?'Fermer la caisse':'Ouvrir la caisse',body,'Valider',()=>{if(!c){c={id,date:d,bureau:myBureau()};S.caisses.push(c)}
+  if(close){c.fU=num(val('k-u'));c.fC=num(val('k-c'));c.note=val('k-n').trim();c.hF=hm();c.fPar=S.me;const eU=c.fU-att('$'),eC=c.fC-att('CDF');log(`Caisse fermée : ${money(c.fU)} et ${money(c.fC,'CDF')}${Math.abs(eU)>=0.01||Math.abs(eC)>=1?` (écart ${money(eU)} / ${money(eC,'CDF')})`:' — caisse juste'}`)}
+  else{c.oU=num(val('k-u'));c.oC=num(val('k-c'));c.hO=hm();c.oPar=S.me;log(`Caisse ouverte : ${money(c.oU)} et ${money(c.oC,'CDF')}`)}});
+}
+
 /* ---------- CLIENTS (répertoire automatique) ---------- */
 function clientsAll(){const M=new Map();
  const add=(nom,tel,date,mt,quoi)=>{nom=String(nom||'').trim();if(!nom||/^client comptoir$/i.test(nom))return;const k=String(tel||'').replace(/\D/g,'').slice(-9)||'n:'+nom.toLowerCase();
@@ -1055,6 +1136,7 @@ function synthese(d){
   `Services : ${oth.length} · encaissé ${money(oth.reduce((a,s)=>a+num(s.prix),0))} · gain ${money(oth.reduce((a,s)=>a+svcGain(s),0))}`,
   `Mobile Money : ${mm.length} opération(s) · commission ${money(mm.filter(s=>s.devise==='$').reduce((a,s)=>a+num(s.commission),0))} et ${money(mm.filter(s=>s.devise==='CDF').reduce((a,s)=>a+num(s.commission),0),'CDF')}`,
   `Loyers encaissés : ${money((S.loyers||[]).filter(v=>v.date===d&&(v.devise||'$')==='$').reduce((a,v)=>a+num(v.montant),0))}${(S.loyers||[]).some(v=>v.date===d&&v.devise==='CDF')?' et '+money((S.loyers||[]).filter(v=>v.date===d&&v.devise==='CDF').reduce((a,v)=>a+num(v.montant),0),'CDF'):''}`,
+  `Dépenses : ${money((S.depenses||[]).filter(x=>x.date===d&&(x.devise||'$')==='$').reduce((a,x)=>a+num(x.montant),0))}`,
   `À rendre aux partenaires : ${money(S.partenaires.reduce((a,p)=>a+duPart(p.id).reduce((x,b)=>x+num(b.tarif),0),0))}`,
   `Rapports reçus : ${cl}/${staff().length}`].join('\n');
 }
@@ -1088,11 +1170,12 @@ function vReglages(){
  <label for="n-sys">Nouveau système propre</label><div class="row"><input id="n-sys" placeholder="Ex. Amadeus"><button data-act="sadd">Ajouter</button></div>
  <label for="n-svc">Nouveau type de service</label><div class="row"><input id="n-svc" placeholder="Ex. Impression, Visa Canada"><button data-act="tsadd">Ajouter</button></div>
  <p class="small muted">Services actuels : ${esc(S.typesServices.map(t=>t.nom).join(', '))}</p></section>
+ <section class="card"><h3>Catégories de dépenses</h3><textarea id="a-cat" rows="4" aria-label="Catégories de dépenses, une par ligne">${esc(CATDEP().join('\n'))}</textarea><p class="small muted">Une catégorie par ligne.</p><button data-act="catsave">Enregistrer</button></section>
  <section class="card"><h3>Modules de l'agence</h3><label class="ck" style="border:0"><input type="checkbox" data-act="modloc" ${S.agence.modLoc!==false?'checked':''}> Sous-location (locataires, coworking)</label><label class="ck"><input type="checkbox" data-act="autofac" ${S.agence.autoFac!==false?'checked':''}> Facture automatique dès qu'un billet est émis ou qu'un service est enregistré</label><p class="small muted">Visible dans Services → Sous-location. Décochez si votre agence ne loue pas d'espaces.</p></section>
  <section class="card"><h3>Effets visuels (verre)</h3><p class="small muted" style="margin-top:0">En automatique, les effets sont coupés sur les téléphones faibles pour garder l'application rapide.</p><div class="seg" role="group" aria-label="Effets visuels">${[['auto','Automatique'],['on','Activés'],['off','Désactivés']].map(([k,n])=>`<button class="${(S.fx||'auto')===k?'pri':''}" data-act="fx" data-f="${k}" aria-pressed="${(S.fx||'auto')===k}">${n}</button>`).join('')}</div></section>
  ${S.isSuper?'':(()=>{const a=aboOf(S.abo);return`<section class="card"><div class="row sp wrap"><h3>Abonnement</h3><span class="chip ${a.k==='actif'?'ok':a.k==='essai'?'warn':'bad'}">${a.txt}</span></div><p class="small" style="margin-top:0">${a.k==='essai'?`Essai gratuit jusqu'au ${esc(dFull(a.fin))}.`:a.k==='actif'?`Payé jusqu'au ${esc(dFull(a.fin))}.`:'Expiré.'} ${PRIX()} $ par mois pour toute l'agence.</p><button class="pri" data-act="payer">${a.k==='actif'?'Renouveler':"Activer l'abonnement"}</button></section>`})()}
  ${isAdm()?`<section class="card"><h3>Sauvegarde</h3><p class="small" style="margin-top:0">Toutes vos données sont enregistrées en ligne automatiquement, à chaque action. Vous pouvez aussi garder une copie sur votre téléphone ou votre ordinateur.</p><button data-act="backup">Télécharger la sauvegarde Excel</button></section>`:''}
- <section class="card pink"><h3>Compte</h3><p class="small">Connecté : <b>${esc(me()?.nom||'')}</b> (${esc(me()?.tel||'')}). Les données sont enregistrées en ligne et partagées avec toute l'équipe en direct.</p><p class="small muted">Version 1.7 — 18 décembre 2026</p><button data-act="logout">Se déconnecter</button></section></div>`;
+ <section class="card pink"><h3>Compte</h3><p class="small">Connecté : <b>${esc(me()?.nom||'')}</b> (${esc(me()?.tel||'')}). Les données sont enregistrées en ligne et partagées avec toute l'équipe en direct.</p><p class="small muted">Version 1.8 — 18 décembre 2026</p><button data-act="logout">Se déconnecter</button></section></div>`;
 }
 function openMembre(){
  let cc='243';try{cc=localStorage.getItem('agence_ms_cc')||'243'}catch(e){}
@@ -1183,6 +1266,11 @@ document.addEventListener('click',e=>{
   case'dview':{const b=B(),x=(b.docs||[])[Number(a.dataset.i)];if(!x)return;const w=window.open('','_blank');docUrl(x.path,3600).then(u=>{if(w)w.location=u;else location.href=u}).catch(e=>{if(w)w.close();toast('Ouverture impossible : '+e.message)});return}
   case'dsend':{const b=B(),x=(b.docs||[]).slice(-1)[0];if(!x)return;const w=window.open('','_blank');docUrl(x.path).then(u=>{const m=`Bonjour ${b.client}, voici votre billet ${b.trajet}${b.pnr?' (PNR '+b.pnr+')':''}${b.depart?', départ le '+fmtDT(b.depart):''} :\n${u}\nTéléchargez-le, le lien est valable 7 jours. Bon voyage ! — ${S.agence.nom}`;const l=wa(b.tel,m);if(w)w.location=l;else location.href=l;log(`Billet envoyé au client — ${b.client}, ${b.trajet}`);save()}).catch(e=>{if(w)w.close();toast('Envoi impossible : '+e.message)});return}
   case'ccopy':copy(clientsAll().filter(c=>c.tel).map(c=>`${c.nom} : ${c.tel}`).join('\n'));return;
+  case'ag':S.ag=a.dataset.f;break;
+  case'catsave':{const l=$('#a-cat').value.split('\n').map(x=>x.trim()).filter(Boolean);if(l.length)S.agence.catDep=l;toast('Catégories enregistrées');break}
+  case'dnew':openDepense();return;
+  case'cOpen':openCaisse(false);return;
+  case'cClose':openCaisse(true);return;
   case'print':try{window.print()}catch(_){toast("Impression impossible sur cet appareil")}return;
   case'anew':openNewAgency();return;
   case'avie':{const ag=S.adminList.find(x=>x.id===id);sb.rpc('admin_set_fin',{a:id,fin:'2099-12-31T23:59:00Z'}).then(({error})=>{if(error){toast(error.message);return}toast(ag.nom+' : activé à vie');loadAdmin()});return}
