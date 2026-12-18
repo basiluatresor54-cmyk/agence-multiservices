@@ -2002,7 +2002,7 @@ function openMembre(){
  <div><label for="m-role">Rôle principal</label><select id="m-role">${Object.entries(ROLES).map(([k,v])=>`<option value="${k}" ${k==='agent'?'selected':''}>${esc(v)}</option>`).join('')}</select></div>
  <div><label for="m-cc">Pays</label><select id="m-cc">${ccOpts(cc)}</select></div>
  <div><label for="m-tel">Numéro (sert à se connecter)</label><input id="m-tel" type="tel" inputmode="tel" required placeholder="Ex. 812345678 ou +33612345678"></div>
- <div><label for="m-pw">Mot de passe de départ</label><input id="m-pw" type="text" autocomplete="off" minlength="6" required placeholder="6 caractères minimum"></div>
+ <div><label for="m-pw">Mot de passe de départ</label><input id="m-pw" type="text" autocomplete="off" minlength="6" required placeholder="6 caractères minimum"><small class="muted" style="display:block;margin-top:4px">Si la personne a déjà un compte (dans une autre agence), tapez son mot de passe actuel : elle sera reliée à votre agence.</small></div>
  <div><label for="m-remun">Rémunération</label><select id="m-remun"><option>Salaire</option><option>Commission</option><option>Salaire + commission</option></select></div>
  <div><label for="m-pct">% de commission</label><input id="m-pct" type="number" min="0" max="100" inputmode="decimal"></div></div>
 ${BUR().length?`<label for="m-bur">Bureau</label><select id="m-bur"><option value="">Tous les bureaux</option>${BUR().map(b=>`<option value="${esc(b.id)}" ${curBureau()===b.id?'selected':''}>${esc(b.nom)}</option>`).join('')}</select>`:''}
