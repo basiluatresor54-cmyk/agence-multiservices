@@ -551,11 +551,12 @@ async function loadAll(){
  snap={};
  for(const r of recs){S[KINDS[r.kind]].push(r.data);snap[r.kind+':'+r.id]=JSON.stringify(r.data)}
  snap.__set=JSON.stringify(settingsObj());
- net(true);subscribe();{const m=location.hash.match(/^#v=([\w:]+)/);if(m){const[vw,sub]=m[1].split(':');if(vw==='equipe')S.eqf=sub||'msg';S.view=vw;history.replaceState(null,'',location.pathname)}}render();cacheLocal();setTimeout(pushSub,1500);maybeGuide();maybeRecap();
+ net(true);subscribe();{const m=location.hash.match(/^#v=([\w:]+)/);if(m){const[vw,sub]=m[1].split(':');if(vw==='equipe')S.eqf=sub||'msg';S.view=vw;history.replaceState(null,'',location.pathname)}}render();cacheLocal();setTimeout(pushSub,1500);maybeGuide();maybeRecap();reloadInvites();
 }
 const typing=()=>{const a=document.activeElement;return!!a&&$('#main').contains(a)&&/INPUT|TEXTAREA|SELECT/.test(a.tagName)};
 function later(){if(dlg.open||typing()){pendingRender=true;return}render()}
-async function reloadMembres(){const{data}=await sb.from('membres').select('*').eq('agence_id',AID).order('created_at');if(data){S.membres=data.map(mapM);later()}}
+async function reloadMembres(){const{data}=await sb.from('membres').select('*').eq('agence_id',AID).order('created_at');if(data){S.membres=data.map(mapM);later()}reloadInvites()}
+let INV=[];async function reloadInvites(){if(!S||!isAdm())return;try{const{data,error}=await sb.from('invitations').select('*').eq('agence_id',AID).is('used_at',null).order('created_at',{ascending:false});if(!error){INV=data||[];later()}}catch(_){}}
 function subscribe(){
  if(chan)sb.removeChannel(chan);
  chan=sb.channel('ag-'+AID)
@@ -626,7 +627,7 @@ function showLogin(msg='',mode='login'){
  ${su?`<label class="small" for="u-pw2" style="font-weight:650;display:block;margin-top:10px">Répétez le mot de passe</label><input id="u-pw2" type="password" autocomplete="new-password" required>`:''}
  <p id="u-msg" class="small bad-t" style="min-height:1.2em">${esc(msg)}</p>
  <button class="pri" id="u-go" style="width:100%;min-height:52px">${su?'Créer mon agence':'Se connecter'}</button>
- ${su?'':`<p class="small muted" style="margin-bottom:0">Travailleur de l'agence ? Votre gérant crée votre compte et vous donne votre mot de passe.</p>`}
+ ${su?'':`<p class="small muted" style="margin-bottom:0">Travailleur de l'agence ? Ouvrez le lien d'invitation reçu sur WhatsApp, ou demandez votre mot de passe à votre gérant.</p>`}
  </form></div>`;
  $('#auth').onsubmit=async e=>{e.preventDefault();const m=$('#u-msg'),go=$('#u-go');m.textContent='';
   const ccv=$('#u-cc').value,d=phoneDigits(ccv,$('#u-tel').value),pw=$('#u-pw').value;
@@ -646,6 +647,7 @@ function showLogin(msg='',mode='login'){
 async function boot(){
  if(!sb){$('#main').innerHTML='<p class="empty">Impossible de charger l\'application. Vérifiez votre connexion puis rechargez la page.</p>';return}
  {const vm=location.hash.match(/^#verif=([\w.-]+)/);if(vm){showVerif(vm[1]);return}}
+ {const tk=new URLSearchParams(location.search).get('invite');if(tk&&/^[\w-]{16,80}$/.test(tk)){showJoin(tk);return}}
  const{data:{session}}=await sb.auth.getSession();
  if(!session){showLogin('',location.hash==='#inscription'?'signup':'login');return}
  $('#main').innerHTML='<p class="empty">Chargement de votre agence…</p>';
@@ -1929,7 +1931,7 @@ function vReglages(){
  <div class="f2"><div><label for="a-ouv">Ouverture</label><input id="a-ouv" type="time" value="${esc(S.agence.ouverture)}"></div><div><label for="a-fer">Fermeture</label><input id="a-fer" type="time" value="${esc(S.agence.fermeture)}"></div>
  <div><label for="a-fees">Fees par défaut ($)</label><input id="a-fees" type="number" min="0" value="${esc(S.agence.fees)}"></div><div><label for="a-pct">% apporteur par défaut</label><input id="a-pct" type="number" min="0" max="100" value="${esc(S.agence.pct)}"></div></div>
  <button class="pri" style="margin-top:12px" data-act="agsave">Enregistrer</button></section>`,
-  equipe:`<section class="card"><div class="row sp wrap"><h3>Équipe</h3><button data-act="madd">+ Ajouter un membre</button></div><ul class="list">${S.membres.map(m=>`<li><div class="row sp wrap"><div><b>${esc(m.nom)}</b>${m.externe?' <span class="chip">externe</span>':''}${m.actif===false?' <span class="chip bad">désactivé</span>':''}<div class="small muted">${m.bureau?esc(burNom(m.bureau))+' · ':''}${esc(m.roles.map(r=>ROLES[r]||r).join(' + '))} · ${esc(m.remun||'')}${m.pct!=null?` · ${m.pct} %`:''} · ${esc(m.tel||'')}</div></div>${isAdm()&&m.id===S.me?`<div class="row wrap"><button class="ghost" style="min-height:38px" data-act="mrole" data-id="${esc(m.id)}">${BUR().length?'Rôles et bureau':'Rôles'}</button></div>`:''}${isAdm()&&m.id!==S.me?`<div class="row wrap"><button class="ghost" style="min-height:38px" data-act="mrole" data-id="${esc(m.id)}">${BUR().length?'Rôles et bureau':'Rôles'}</button><button class="ghost" style="min-height:38px" data-act="mpw" data-id="${esc(m.id)}">Mot de passe</button><button class="ghost" style="min-height:38px" data-act="mact" data-id="${esc(m.id)}">${m.actif===false?'Réactiver':'Désactiver'}</button></div>`:''}</div></li>`).join('')}</ul></section>`,
+  equipe:`<section class="card"><div class="row sp wrap"><h3>Équipe</h3>${isAdm()?'<div class="row wrap"><button class="pri" data-act="minv">Inviter par WhatsApp</button><button data-act="madd">+ Créer le compte moi-même</button></div>':''}</div>${isAdm()?invListHTML():''}<ul class="list">${S.membres.map(m=>`<li><div class="row sp wrap"><div><b>${esc(m.nom)}</b>${m.externe?' <span class="chip">externe</span>':''}${m.actif===false?' <span class="chip bad">désactivé</span>':''}<div class="small muted">${m.bureau?esc(burNom(m.bureau))+' · ':''}${esc(m.roles.map(r=>ROLES[r]||r).join(' + '))} · ${esc(m.remun||'')}${m.pct!=null?` · ${m.pct} %`:''} · ${esc(m.tel||'')}</div></div>${isAdm()&&m.id===S.me?`<div class="row wrap"><button class="ghost" style="min-height:38px" data-act="mrole" data-id="${esc(m.id)}">${BUR().length?'Rôles et bureau':'Rôles'}</button></div>`:''}${isAdm()&&m.id!==S.me?`<div class="row wrap"><button class="ghost" style="min-height:38px" data-act="mrole" data-id="${esc(m.id)}">${BUR().length?'Rôles et bureau':'Rôles'}</button><button class="ghost" style="min-height:38px" data-act="mpw" data-id="${esc(m.id)}">Mot de passe</button><button class="ghost" style="min-height:38px" data-act="mact" data-id="${esc(m.id)}">${m.actif===false?'Réactiver':'Désactiver'}</button></div>`:''}</div></li>`).join('')}</ul></section>`,
   visa:`<section class="card"><h3>Types de visa</h3><p class="small muted" style="margin-top:0">Pour chaque visa : vos frais, les étapes et les documents à demander.</p><ul class="list">${VTYPES().map(t=>`<li class="row sp wrap"><div><b>${esc(t.nom)}</b><div class="small muted">${(t.etapes||[]).length} étapes · ${(t.docs||[]).length} documents · frais ${money(t.frais)}</div></div><button class="ghost" style="min-height:38px" data-act="tvedit" data-id="${esc(t.id)}">Modifier</button></li>`).join('')}</ul><button style="margin-top:8px" data-act="tvnew">+ Ajouter un type de visa</button></section>`,
   bur:`<section class="card"><h3>Bureaux / succursales</h3><p class="small muted" style="margin-top:0">Une seule agence, plusieurs bureaux (ex. Kinshasa Gombe, Lubumbashi). Chaque employé est rattaché à son bureau ; le propriétaire voit tout ou un bureau à la fois.</p>
  <ul class="list">${BUR().map(b=>`<li class="row sp wrap"><div><b>${esc(b.nom)}</b><div class="small muted">${esc(b.adresse||'')}${b.tel?' · '+esc(b.tel):''} · ${S.membres.filter(m=>m.bureau===b.id).length} employé(s)</div></div><button class="ghost" style="min-height:38px" data-act="bedit2" data-id="${esc(b.id)}">Modifier</button></li>`).join('')||'<li class="muted small">Aucun bureau : toute l\'agence travaille ensemble.</li>'}</ul>
@@ -1972,7 +1974,7 @@ function vReglages(){
  ${g('Application',[['notif','Notifications et sécurité',(ns==='granted'?'Notifications activées':'Notifications pas activées')+(hasPin()?' · code PIN':''),'bell'],['modules','Modules','Sous-location, factures automatiques','reglages'],['look','Personnaliser',([...THEMES,...THEMES2].find(t=>t[0]===(S.agence.couleur||'#0F766E'))||[0,'Couleur personnalisée'])[1]+(S.agence.police?' · '+S.agence.police:'')+' · '+({auto:'automatique',light:'clair',dark:'sombre'}[S.mode||'auto']),'reglages'],['backup','Importer et sauvegarder','Import Excel, copie de sauvegarde','factures']])}
  ${isStandalone()?'':`<button class="rsrow" style="margin-top:14px;border-radius:18px;background:var(--card)" data-act="instopen"><span class="rsi"><img src="icon-192.png" alt="" style="width:32px;height:32px;border-radius:9px"></span><span class="rst"><b>Installer l'application</b><small>Sur l'écran d'accueil du téléphone ou de l'ordinateur</small></span><span class="rsc">›</span></button>`}
  ${g('Compte',[['abo','Abonnement',aboOf(S.abo).txt,'argent'],['compte','Mon compte',me()?.nom||'','clients']].filter(r=>r[0]!=='abo'||!S.isSuper))}
- </div><p class="small muted" style="text-align:center;margin-top:18px">Version 4.0 — 18 décembre 2026</p>`;
+ </div><p class="small muted" style="text-align:center;margin-top:18px">Version 4.1 — 28 décembre 2026</p>`;
 }
 function lookHTML(){const cur=(S.agence.couleur||'#0F766E').toUpperCase(),adm=isAdm(),seg=(k,cur,L)=>`<div class="seg" role="group">${L.map(([v,t])=>`<button class="${cur===v?'pri':''}" data-act="${k}" data-f="${v}" aria-pressed="${cur===v}">${t}</button>`).join('')}</div>`;
  return`<section class="card"><h3>Couleur de l'agence</h3><p class="small muted" style="margin-top:0">${adm?"Elle s'applique à toute l'équipe, sur tous les téléphones : en-tête, boutons, onglets, graphiques, factures.":"Choisie par le gérant ou le propriétaire pour toute l'agence."}</p>
@@ -1996,9 +1998,73 @@ function notifCfgHTML(){const n=notifState(),ios=/iPhone|iPad/.test(navigator.us
  :n==='denied'?`<p class="small" style="margin-top:0"><span class="chip bad">Bloquées</span> Le navigateur a bloqué les notifications. Pour les débloquer : touchez le cadenas à gauche de l'adresse (ou les réglages du navigateur) → Notifications → Autoriser, puis rechargez la page.</p>`
  :n==='na'?`<p class="small" style="margin-top:0">${ios&&!inst?"Sur iPhone, ajoutez d'abord l'application sur l'écran d'accueil (bouton Partager → « Sur l'écran d'accueil »), ouvrez-la depuis l'icône, puis revenez ici.":'Ce navigateur ne gère pas les notifications. Utilisez Chrome.'}</p>`
  :`<p class="small" style="margin-top:0">Pas encore activées.</p><button class="pri" data-act="notif">Activer les notifications</button>`}</section>`}
+const ROLE_INV=['agent','marketeur','apporteur','gerant'];
+const invURL=t=>location.origin+location.pathname+'?invite='+encodeURIComponent(t)+'#rejoindre';
+const invTok=()=>{const a=new Uint8Array(18);crypto.getRandomValues(a);return btoa(String.fromCharCode(...a)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')};
+const invMsg=i=>`Bonjour ${i.nom}, ${S.agence.nom} vous invite à rejoindre son équipe sur l'application Basilua (rôle : ${(i.roles||[]).map(r=>ROLES[r]||r).join(' + ')}).\n\n1. Ouvrez ce lien : ${invURL(i.token)}\n2. Votre numéro de connexion : ${i.tel}\n3. Choisissez vous-même votre mot de passe, puis installez l'application sur votre téléphone.\n\nLe lien est personnel et valable 7 jours.`;
+const invExp=i=>new Date(i.expires_at).getTime()<Date.now();
+function invListHTML(){if(!INV.length)return'';return`<div class="note" style="margin:10px 0 4px"><b>Invitations en attente</b><ul class="list">${INV.map(i=>`<li><div class="row sp wrap"><div><b>${esc(i.nom)}</b> ${invExp(i)?'<span class="chip bad">lien expiré</span>':'<span class="chip">pas encore inscrit</span>'}<div class="small muted">${esc((i.roles||[]).map(r=>ROLES[r]||r).join(' + '))} · ${esc(i.tel||'')} · ${invExp(i)?'expiré le':'valable jusqu\'au'} ${esc(new Date(i.expires_at).toLocaleDateString('fr-FR'))}</div></div><div class="row wrap"><button class="ghost" style="min-height:38px" data-act="minvs" data-id="${esc(i.token)}">${invExp(i)?'Nouveau lien':'Renvoyer'}</button><button class="ghost" style="min-height:38px" data-act="minvx" data-id="${esc(i.token)}">Annuler</button></div></div></li>`).join('')}</ul></div>`}
+async function createInvite(o){const row={token:invTok(),agence_id:AID,nom:o.nom,tel:o.tel,roles:o.roles,remun:o.remun||'Salaire',pct:o.pct===''||o.pct==null?null:num(o.pct),externe:!!o.externe,bureau:o.bureau||null};
+ const{data,error}=await sb.from('invitations').insert(row).select().single();if(error)throw new Error(/row-level|permission/i.test(error.message)?"Seuls le gérant et le propriétaire peuvent inviter (et l'abonnement doit être actif).":'Invitation impossible, vérifiez votre réseau.');
+ INV=[data,...INV.filter(x=>x.token!==data.token)];return data}
+function shareInvite(i){const msg=invMsg(i);
+ openDlg('Envoyer l\'invitation',`<p class="small" style="margin-top:0">Envoyez ce message à <b>${esc(i.nom)}</b>. En ouvrant le lien, il choisit son mot de passe, entre directement dans votre agence et installe l'application.</p><textarea id="iv-t" rows="9" readonly>${esc(msg)}</textarea>
+ <div class="row wrap" style="margin-top:10px"><a class="btn" id="iv-wa" href="${esc(wa(i.tel,msg))}" target="_blank" rel="noopener" style="flex:1;text-align:center">Envoyer sur WhatsApp</a><button type="button" data-act="ivcp" style="flex:1">Copier le message</button>${navigator.share?'<button type="button" data-act="ivsh" style="flex:1">Partager…</button>':''}</div>
+ <p class="small muted" style="margin-bottom:0">Le lien ne marche que pour le numéro ${esc(i.tel)} et une seule fois. Vous le retrouvez dans Réglages → Équipe tant que la personne ne s'est pas inscrite.</p>`,null);dform.dataset.inv=i.token}
+function openInvite(){let cc='243';try{cc=localStorage.getItem('agence_ms_cc')||'243'}catch(e){}
+ const body=`<p class="small muted" style="margin-top:0">La personne reçoit un lien sur WhatsApp, choisit elle-même son mot de passe et entre directement dans votre agence. Vous n'avez pas besoin de connaître son mot de passe.</p>
+ <div class="f2"><div><label for="i-nom">Nom complet</label><input id="i-nom" required></div>
+ <div><label for="i-role">Rôle</label><select id="i-role">${ROLE_INV.map(k=>`<option value="${k}" ${k==='agent'?'selected':''}>${esc(ROLES[k])}</option>`).join('')}</select></div>
+ <div><label for="i-cc">Pays</label><select id="i-cc">${ccOpts(cc)}</select></div>
+ <div><label for="i-tel">Numéro WhatsApp (servira à se connecter)</label><input id="i-tel" type="tel" inputmode="tel" required placeholder="Ex. 812345678 ou +33612345678"></div>
+ <div><label for="i-remun">Rémunération</label><select id="i-remun"><option>Salaire</option><option>Commission</option><option>Salaire + commission</option></select></div>
+ <div><label for="i-pct">% de commission</label><input id="i-pct" type="number" min="0" max="100" inputmode="decimal"></div></div>
+${BUR().length?`<label for="i-bur">Bureau</label><select id="i-bur"><option value="">Tous les bureaux</option>${BUR().map(b=>`<option value="${esc(b.id)}" ${curBureau()===b.id?'selected':''}>${esc(b.nom)}</option>`).join('')}</select>`:''}
+ <label class="ck"><input type="checkbox" id="i-app"> Peut aussi apporter des clients (apporteur d'affaires)</label>
+ <label class="ck"><input type="checkbox" id="i-ext"> Personne extérieure à l'agence</label>
+ <p id="i-msg" class="small bad-t"></p>`;
+ let busy=false;
+ openDlg('Inviter un membre par WhatsApp',body,'Créer le lien',()=>{
+  if(busy)return false;const nom=val('i-nom').trim(),d=phoneDigits(val('i-cc'),val('i-tel')),msg=dform.querySelector('#i-msg');
+  if(!nom||d.length<9||d.length>15){msg.textContent='Nom et numéro WhatsApp valide obligatoires.';return false}
+  if(S.membres.some(m=>(m.tel||'').replace(/\D/g,'')===d)){msg.textContent='Ce numéro fait déjà partie de votre équipe.';return false}
+  const roles=[val('i-role')];if(dform.querySelector('#i-app').checked&&!roles.includes('apporteur'))roles.push('apporteur');
+  try{localStorage.setItem('agence_ms_cc',val('i-cc'))}catch(_){}
+  busy=true;msg.textContent='Création du lien…';
+  createInvite({nom,tel:'+'+d,roles,remun:val('i-remun'),pct:val('i-pct'),externe:dform.querySelector('#i-ext').checked,bureau:BUR().length?val('i-bur'):''})
+   .then(i=>{busy=false;log(`Invitation envoyée à ${nom} (${ROLES[roles[0]]})`);save();render();shareInvite(i)})
+   .catch(e=>{busy=false;msg.textContent=e.message});
+  return false});
+}
+async function showJoin(tk){$('#nav').hidden=true;$('#fab').hidden=true;$('.who').hidden=true;document.querySelectorAll('.hbtn').forEach(x=>x.hidden=true);$('#ag-name').textContent='Basilua';$('#hd-logo').innerHTML='<img src="icon-192.png" alt="">';
+ const box=$('#main');box.innerHTML=`<div style="max-width:460px;margin:4vh auto 0"><div style="text-align:center"><img src="icon-512.png" class="applogo" alt="Basilua"></div><div id="jn" class="card"><p class="muted">Ouverture de votre invitation…</p></div></div>`;
+ const toLogin=()=>{history.replaceState(null,'',location.pathname);showLogin()};
+ let inf;try{inf=await callFn({action:'invite_info',token:tk})}catch(e){$('#jn').innerHTML=`<h2 class="lt" style="margin-top:0">Invitation</h2><p>${esc(e.message)}</p><button class="pri" id="jlog" style="width:100%">Aller à la connexion</button>`;$('#jlog').onclick=toLogin;return}
+ $('#jn').outerHTML=`<form id="jn" class="card" novalidate><h2 class="lt" style="margin-top:0">Rejoindre ${esc(inf.agence)}</h2>
+ <p style="margin-top:0">Bonjour <b>${esc(inf.nom)}</b>, vous êtes invité(e) comme <b>${esc((inf.roles||[]).map(r=>ROLES[r]||r).join(' + '))}</b>.</p>
+ <label class="small" style="font-weight:650">Votre numéro de connexion</label><div class="note" style="margin:4px 0 10px;font-weight:700;font-size:17px">${esc(inf.tel)}</div>
+ <label class="small" for="j-nom" style="font-weight:650">Votre nom</label><input id="j-nom" value="${esc(inf.nom)}" autocomplete="name">
+ <label class="small" for="j-pw" style="font-weight:650;display:block;margin-top:10px">Choisissez votre mot de passe</label><input id="j-pw" type="password" autocomplete="new-password" minlength="6" required>
+ <label class="small" for="j-pw2" style="font-weight:650;display:block;margin-top:10px">Répétez le mot de passe</label><input id="j-pw2" type="password" autocomplete="new-password" required>
+ <p class="small muted" style="margin:6px 0 0">Vous avez déjà un compte Basilua avec ce numéro ? Tapez votre mot de passe actuel (deux fois).</p>
+ <p id="j-msg" class="small bad-t" style="min-height:1.2em"></p>
+ <button class="pri" id="j-go" style="width:100%;min-height:52px">Créer mon compte et entrer</button>
+ <p class="small muted" style="margin-bottom:0;text-align:center">Gardez bien votre numéro et votre mot de passe : ils servent à vous connecter.</p></form>`;
+ $('#jn').onsubmit=async e=>{e.preventDefault();const m=$('#j-msg'),go=$('#j-go'),pw=$('#j-pw').value;m.textContent='';
+  if(pw.length<6){m.textContent='Le mot de passe doit avoir au moins 6 caractères.';return}
+  if(pw!==$('#j-pw2').value){m.textContent='Les deux mots de passe ne sont pas identiques.';return}
+  go.disabled=true;go.textContent='Patientez…';
+  try{const r=await callFn({action:'join',token:tk,password:pw,nom:$('#j-nom').value.trim()});
+   try{await sb.auth.signOut()}catch(_){}
+   const{error}=await sb.auth.signInWithPassword({email:r.phone+'@'+DOMAIN,password:pw});if(error)throw new Error('Compte créé. Connectez-vous avec votre numéro et votre mot de passe.');
+   try{localStorage.setItem('agence_ms_aid',r.agence_id);localStorage.removeItem(CACHE);localStorage.setItem('agence_ms_cc',String(inf.tel).replace(/\D/g,'').slice(0,3))}catch(_){}
+   history.replaceState(null,'',location.pathname);$('#main').innerHTML='<p class="empty">Bienvenue ! Chargement de votre agence…</p>';await loadAll();
+   toast('Bienvenue dans '+inf.agence+' ! Installez l\'application pour la retrouver sur votre écran d\'accueil.');setTimeout(()=>{try{instShow(true)}catch(_){}},2500);
+  }catch(err){go.disabled=false;go.textContent='Créer mon compte et entrer';m.textContent=err.message||'Erreur'}};
+}
 function openMembre(){
  let cc='243';try{cc=localStorage.getItem('agence_ms_cc')||'243'}catch(e){}
- const body=`<div class="f2"><div><label for="m-nom">Nom complet</label><input id="m-nom" required></div>
+ const body=`<p class="note small" style="margin-top:0">Plus simple : <button type="button" class="ghost" data-act="minv" style="min-height:34px">envoyez-lui un lien WhatsApp</button> — il choisira lui-même son mot de passe.</p><div class="f2"><div><label for="m-nom">Nom complet</label><input id="m-nom" required></div>
  <div><label for="m-role">Rôle principal</label><select id="m-role">${Object.entries(ROLES).map(([k,v])=>`<option value="${k}" ${k==='agent'?'selected':''}>${esc(v)}</option>`).join('')}</select></div>
  <div><label for="m-cc">Pays</label><select id="m-cc">${ccOpts(cc)}</select></div>
  <div><label for="m-tel">Numéro (sert à se connecter)</label><input id="m-tel" type="tel" inputmode="tel" required placeholder="Ex. 812345678 ou +33612345678"></div>
@@ -2217,6 +2283,12 @@ document.addEventListener('click',e=>{
   case'copy':copy(a.dataset.t);return;
   case'agsave':{const tels=[...document.querySelectorAll('#a-tels .mrow')].map(r=>({num:r.querySelector('.mn').value.trim(),lib:r.querySelector('.ml').value.trim()})).filter(x=>x.num),mails=[...document.querySelectorAll('#a-mails .me')].map(x=>x.value.trim()).filter(Boolean);S.agence.tels=tels;S.agence.emails=mails;S.agence.tel=tels[0]?.num||'';S.agence.email=mails[0]||''}Object.assign(S.agence,{adresse:$('#a-adr').value.trim(),nom:$('#a-nom').value.trim()||S.agence.nom,ouverture:$('#a-ouv').value||'08:00',fermeture:$('#a-fer').value||'16:00',fees:num($('#a-fees').value),pct:num($('#a-pct').value)});toast('Réglages enregistrés');break;
   case'madd':openMembre();return;
+  case'minv':openInvite();return;
+  case'minvs':{const i=INV.find(x=>x.token===id);if(!i)return;if(!invExp(i)){shareInvite(i);return}
+   createInvite({...i}).then(n=>{sb.from('invitations').delete().eq('token',i.token).then(()=>{});INV=INV.filter(x=>x.token!==i.token);shareInvite(n);render()}).catch(e=>toast(e.message));return}
+  case'minvx':{const i=INV.find(x=>x.token===id);if(!i||!confirm(`Annuler l'invitation de ${i.nom} ? Le lien ne marchera plus.`))return;sb.from('invitations').delete().eq('token',i.token).then(({error})=>{if(error){toast('Annulation impossible');return}INV=INV.filter(x=>x.token!==i.token);toast('Invitation annulée');render()});return}
+  case'ivcp':copy(dform.querySelector('#iv-t')?.value||'');return;
+  case'ivsh':navigator.share({text:dform.querySelector('#iv-t')?.value||''}).catch(()=>{});return;
   case'padd':{const n=$('#n-part').value.trim();if(!n)return;S.partenaires.push({id:uid(),nom:n,bareme:{}});toast(n+' ajouté');break}
   case'sadd':{const n=$('#n-sys').value.trim();if(!n)return;S.systemes.push({id:uid(),nom:n});toast(n+' ajouté');break}
   case'facb':facBillet(B()).then(f=>{render();showFacture(f)}).catch(()=>{});return;
